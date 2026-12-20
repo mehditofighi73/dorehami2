@@ -1,0 +1,248 @@
+package com.example.core
+
+import android.util.Log
+import com.google.firebase.Firebase
+import com.google.firebase.ai.GenerativeModel
+import com.google.firebase.ai.ai
+import com.google.firebase.ai.type.QuotaExceededException
+import com.google.firebase.ai.type.RequestTimeoutException
+import com.google.firebase.ai.type.Schema
+import com.google.firebase.ai.type.ServerException
+import com.google.firebase.ai.type.ThinkingLevel
+import com.google.firebase.ai.type.generationConfig
+import com.google.firebase.ai.type.thinkingConfig
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withTimeout
+import org.json.JSONObject
+
+private const val TAG = "GeminiCardGen"
+private const val PRIMARY_TIMEOUT_MS = 25_000L
+private const val FALLBACK_TIMEOUT_MS = 35_000L
+
+private val TRANSIENT_HTTP_STATUS_REGEX = Regex("\\b(?:429|503|504)\\b")
+private val NON_TRANSIENT_HTTP_STATUS_REGEX = Regex("\\b(?:400|401|403)\\b")
+private val TRANSIENT_SERVER_ERROR_PHRASES = listOf(
+    "unavailable",
+    "overloaded",
+    "high demand",
+    "resource exhausted",
+    "resource_exhausted",
+    "quota",
+    "rate limit",
+    "too many requests",
+    "deadline exceeded",
+)
+
+sealed interface AiCardResult<out T> {
+    data class Success<T>(val data: T) : AiCardResult<T>
+    data class Error(val messageFa: String) : AiCardResult<Nothing>
+}
+
+data class GeneratedTaarofCard(val title: String, val scenario: String, val opener: String)
+data class GeneratedLocationCard(val name: String, val hints: List<String>)
+
+class GeminiCardGenerator {
+
+    private fun isTransientFailure(e: Exception): Boolean {
+        if (e is RequestTimeoutException || e is QuotaExceededException) return true
+        if (e is ServerException) {
+            val msg = e.message.orEmpty().lowercase()
+            if ("app check" in msg || NON_TRANSIENT_HTTP_STATUS_REGEX.containsMatchIn(msg)) {
+                return false
+            }
+            return TRANSIENT_HTTP_STATUS_REGEX.containsMatchIn(msg) ||
+                TRANSIENT_SERVER_ERROR_PHRASES.any { it in msg }
+        }
+        return false
+    }
+
+    private suspend fun <T> runWithFallback(
+        primary: GenerativeModel,
+        fallback: GenerativeModel,
+        block: suspend (GenerativeModel) -> T,
+    ): T {
+        try {
+            return withTimeout(PRIMARY_TIMEOUT_MS) { block(primary) }
+        } catch (e: TimeoutCancellationException) {
+            currentCoroutineContext().ensureActive()
+            Log.w(TAG, "Primary model timed out; failing over to flash-lite", e)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (!isTransientFailure(e)) throw e
+            Log.w(TAG, "Primary model transient failure; failing over to flash-lite", e)
+        }
+        return withTimeout(FALLBACK_TIMEOUT_MS) { block(fallback) }
+    }
+
+    private val taarofSchema = Schema.obj(
+        properties = mapOf(
+            "title" to Schema.string(description = "Short funny Persian title (2-4 words)"),
+            "scenario" to Schema.string(description = "Funny clean Iranian taarof situation in colloquial Persian"),
+            "opener" to Schema.string(description = "A witty colloquial Persian opening line to start the taarof battle"),
+        )
+    )
+
+    private fun taarofConfig(level: ThinkingLevel) = generationConfig {
+        responseMimeType = "application/json"
+        responseSchema = taarofSchema
+        maxOutputTokens = 2048
+        thinkingConfig = thinkingConfig { thinkingLevel = level }
+    }
+
+    private val primaryTaarof by lazy {
+        Firebase.ai.generativeModel("gemini-4-hydrogen", generationConfig = taarofConfig(ThinkingLevel.LOW))
+    }
+    private val fallbackTaarof by lazy {
+        Firebase.ai.generativeModel("gemini-3.5-flash-lite", generationConfig = taarofConfig(ThinkingLevel.MINIMAL))
+    }
+
+    private val proverbSchema = Schema.obj(
+        properties = mapOf(
+            "phrase" to Schema.string(description = "A famous, clean Iranian proverb or colloquial idiom suitable for pantomime"),
+        )
+    )
+
+    private fun proverbConfig(level: ThinkingLevel) = generationConfig {
+        responseMimeType = "application/json"
+        responseSchema = proverbSchema
+        maxOutputTokens = 1024
+        thinkingConfig = thinkingConfig { thinkingLevel = level }
+    }
+
+    private val primaryProverb by lazy {
+        Firebase.ai.generativeModel("gemini-4-hydrogen", generationConfig = proverbConfig(ThinkingLevel.LOW))
+    }
+    private val fallbackProverb by lazy {
+        Firebase.ai.generativeModel("gemini-3.5-flash-lite", generationConfig = proverbConfig(ThinkingLevel.MINIMAL))
+    }
+
+    private val locationSchema = Schema.obj(
+        properties = mapOf(
+            "name" to Schema.string(description = "A recognizable Iranian everyday place for a spyfall-style party game"),
+            "hints" to Schema.array(
+                items = Schema.string(),
+                description = "3 short clean subtle clues about this place in Persian"
+            ),
+        )
+    )
+
+    private fun locationConfig(level: ThinkingLevel) = generationConfig {
+        responseMimeType = "application/json"
+        responseSchema = locationSchema
+        maxOutputTokens = 2048
+        thinkingConfig = thinkingConfig { thinkingLevel = level }
+    }
+
+    private val primaryLocation by lazy {
+        Firebase.ai.generativeModel("gemini-4-hydrogen", generationConfig = locationConfig(ThinkingLevel.LOW))
+    }
+    private val fallbackLocation by lazy {
+        Firebase.ai.generativeModel("gemini-3.5-flash-lite", generationConfig = locationConfig(ThinkingLevel.MINIMAL))
+    }
+
+    suspend fun generateTaarofScenario(): AiCardResult<GeneratedTaarofCard> {
+        val prompt = """
+            یک سناریوی جدید، بامزه و کاملاً ایرانی برای بازی دورهمی «نبرد تعارف» بساز.
+            قواعد: طنز دوستانه و محاوره‌ای، کاملاً بی‌خطر، بدون هیچ شوخی قومی، مذهبی، سیاسی، جنسی یا الکل.
+            خروجی فقط JSON مطابق اسکیما باشد.
+        """.trimIndent()
+        return try {
+            val jsonText = runWithFallback(primaryTaarof, fallbackTaarof) { model ->
+                val sb = StringBuilder()
+                model.generateContentStream(prompt).collect { chunk ->
+                    sb.append(chunk.text.orEmpty())
+                }
+                sb.toString()
+            }
+            if (jsonText.isBlank()) {
+                return AiCardResult.Error("پاسخی دریافت نشد؛ می‌توانید با کارت‌های آفلاین ادامه دهید.")
+            }
+            val obj = JSONObject(jsonText)
+            AiCardResult.Success(
+                GeneratedTaarofCard(
+                    title = obj.getString("title").trim(),
+                    scenario = obj.getString("scenario").trim(),
+                    opener = obj.getString("opener").trim(),
+                )
+            )
+        } catch (e: TimeoutCancellationException) {
+            Log.e(TAG, "Taarof generation timed out", e)
+            AiCardResult.Error("زمان درخواست تمام شد؛ بازی آفلاین آماده است.")
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed generating taarof card", e)
+            AiCardResult.Error("اتصال به Gemini برقرار نشد؛ از بانک کارت‌های داخلی استفاده کنید.")
+        }
+    }
+
+    suspend fun generateProverb(existingSamples: List<String>): AiCardResult<String> {
+        val avoid = existingSamples.takeLast(12).joinToString("، ")
+        val prompt = """
+            یک ضرب‌المثل یا اصطلاح اصیل و بامزه ایرانی که برای پانتومیم مناسب و قابل اجرا باشد پیشنهاد بده.
+            تکراری نباشد و شبیه این‌ها نباشد: $avoid
+            بدون هیچ شوخی قومی، مذهبی، سیاسی، جنسی یا الکل.
+            خروجی فقط JSON مطابق اسکیما باشد.
+        """.trimIndent()
+        return try {
+            val jsonText = runWithFallback(primaryProverb, fallbackProverb) { model ->
+                val sb = StringBuilder()
+                model.generateContentStream(prompt).collect { chunk ->
+                    sb.append(chunk.text.orEmpty())
+                }
+                sb.toString()
+            }
+            if (jsonText.isBlank()) {
+                return AiCardResult.Error("پاسخی دریافت نشد؛ کارت‌های آفلاین در دسترس‌اند.")
+            }
+            val phrase = JSONObject(jsonText).getString("phrase").trim()
+            if (phrase.isEmpty()) AiCardResult.Error("متن خالی برگشت؛ دوباره تلاش کنید.")
+            else AiCardResult.Success(phrase)
+        } catch (e: TimeoutCancellationException) {
+            Log.e(TAG, "Proverb generation timed out", e)
+            AiCardResult.Error("زمان درخواست تمام شد؛ می‌توانید آفلاین ادامه دهید.")
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed generating proverb card", e)
+            AiCardResult.Error("سرویس Gemini در دسترس نیست؛ بازی آفلاین فعال است.")
+        }
+    }
+
+    suspend fun generateLocation(): AiCardResult<GeneratedLocationCard> {
+        val prompt = """
+            یک مکان روزمره و کاملاً ایرانی و خنده‌دار برای بازی «مهمون ناخونده» (شبیه اسپای‌فال) بساز که همه بشناسند.
+            سه سرنخ کوتاه و غیرمستقیم هم بده. بدون شوخی قومی، مذهبی، سیاسی، جنسی یا الکل.
+            خروجی فقط JSON مطابق اسکیما باشد.
+        """.trimIndent()
+        return try {
+            val jsonText = runWithFallback(primaryLocation, fallbackLocation) { model ->
+                val sb = StringBuilder()
+                model.generateContentStream(prompt).collect { chunk ->
+                    sb.append(chunk.text.orEmpty())
+                }
+                sb.toString()
+            }
+            if (jsonText.isBlank()) {
+                return AiCardResult.Error("پاسخی دریافت نشد؛ کارت‌های آفلاین آماده‌اند.")
+            }
+            val obj = JSONObject(jsonText)
+            val name = obj.getString("name").trim()
+            val arr = obj.getJSONArray("hints")
+            val hints = (0 until arr.length()).map { arr.getString(it).trim() }.filter { it.isNotEmpty() }
+            AiCardResult.Success(GeneratedLocationCard(name = name, hints = hints))
+        } catch (e: TimeoutCancellationException) {
+            Log.e(TAG, "Location generation timed out", e)
+            AiCardResult.Error("زمان درخواست تمام شد؛ بازی آفلاین آماده است.")
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed generating location card", e)
+            AiCardResult.Error("اتصال به Gemini برقرار نشد؛ بانک آفلاین فعال است.")
+        }
+    }
+}

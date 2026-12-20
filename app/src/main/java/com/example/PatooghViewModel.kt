@@ -1,0 +1,309 @@
+package com.example
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.core.AiCardResult
+import com.example.core.GeminiCardGenerator
+import com.example.core.SoundEngine
+import com.example.data.AVAILABLE_AVATARS
+import com.example.data.AppSettings
+import com.example.data.DeckManager
+import com.example.data.EsmFamilBank
+import com.example.data.GameId
+import com.example.data.HafezBank
+import com.example.data.HafezCouplet
+import com.example.data.LocalStorage
+import com.example.data.LocationItem
+import com.example.data.LocationsBank
+import com.example.data.NaqqalComments
+import com.example.data.NaqqaliBank
+import com.example.data.PenaltiesBank
+import com.example.data.PenaltyItem
+import com.example.data.Player
+import com.example.data.ProverbsBank
+import com.example.data.TaarofBank
+import com.example.data.TaarofScenario
+import com.example.ui.theme.AppThemeMode
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.util.UUID
+
+sealed interface AppScreen {
+    data object Home : AppScreen
+    data object Players : AppScreen
+    data class PenaltyWheel(val suggestedLoserId: String? = null) : AppScreen
+    data class Rules(val gameId: GameId) : AppScreen
+    data class Playing(val gameId: GameId) : AppScreen
+}
+
+sealed interface GeminiStatus {
+    data object Idle : GeminiStatus
+    data object Loading : GeminiStatus
+    data class Success(val message: String) : GeminiStatus
+    data class Error(val message: String) : GeminiStatus
+}
+
+data class PatooghUiState(
+    val screen: AppScreen = AppScreen.Home,
+    val players: List<Player> = emptyList(),
+    val settings: AppSettings = AppSettings(),
+    val naqqalLine: String = NaqqalComments.pickHomeGreeting(),
+    val geminiStatus: GeminiStatus = GeminiStatus.Idle,
+    val freshCardCount: Int = 0,
+)
+
+class PatooghViewModel(application: Application) : AndroidViewModel(application) {
+    private val storage = LocalStorage(application)
+    val sound = SoundEngine(application)
+    private val gemini = GeminiCardGenerator()
+
+    // Session-scoped no-repeat decks
+    val locationsDeck = DeckManager(LocationsBank.items)
+    val taarofDeck = DeckManager(TaarofBank.items)
+    val proverbsDeck = DeckManager(ProverbsBank.items)
+    val naqqaliWordsDeck = DeckManager(NaqqaliBank.words)
+    val naqqaliOpeningsDeck = DeckManager(NaqqaliBank.openingLines)
+    val hafezDeck = DeckManager(HafezBank.items)
+    val penaltiesDeck = DeckManager(PenaltiesBank.items)
+    val lettersDeck = DeckManager(EsmFamilBank.letters)
+
+    private val _uiState = MutableStateFlow(
+        PatooghUiState(
+            players = storage.loadPlayers(),
+            settings = storage.loadSettings(),
+        )
+    )
+    val uiState: StateFlow<PatooghUiState> = _uiState.asStateFlow()
+
+    init {
+        val s = _uiState.value.settings
+        sound.soundEnabled = s.soundEnabled
+        sound.vibrationEnabled = s.vibrationEnabled
+    }
+
+    fun navigateTo(screen: AppScreen) {
+        sound.playTombak()
+        val line = when (screen) {
+            is AppScreen.Home -> NaqqalComments.pickHomeGreeting()
+            is AppScreen.PenaltyWheel -> NaqqalComments.pickPenaltyLine()
+            is AppScreen.Playing -> NaqqalComments.pickRoundStart()
+            else -> _uiState.value.naqqalLine
+        }
+        _uiState.update {
+            it.copy(
+                screen = screen,
+                naqqalLine = line,
+                geminiStatus = GeminiStatus.Idle
+            )
+        }
+    }
+
+    fun navigateBack() {
+        val current = _uiState.value.screen
+        when (current) {
+            is AppScreen.Home -> Unit
+            is AppScreen.Playing -> navigateTo(AppScreen.Rules(current.gameId))
+            else -> navigateTo(AppScreen.Home)
+        }
+    }
+
+    fun setNaqqalLine(line: String) {
+        _uiState.update { it.copy(naqqalLine = line) }
+    }
+
+    fun toggleTheme() {
+        sound.playTick()
+        _uiState.update { state ->
+            val next = if (state.settings.themeMode == AppThemeMode.GHAHVEKHANEH) {
+                AppThemeMode.YALDA
+            } else {
+                AppThemeMode.GHAHVEKHANEH
+            }
+            val newSettings = state.settings.copy(themeMode = next)
+            storage.saveSettings(newSettings)
+            val line = if (next == AppThemeMode.YALDA) {
+                "هندوانه قاچ شد و انارها دونه! یلداتون مبارک!"
+            } else {
+                "برگشتیم به قهوه‌خانه‌ی شبانه؛ استکان چای‌ها رو بچینید!"
+            }
+            state.copy(settings = newSettings, naqqalLine = line)
+        }
+    }
+
+    fun toggleSound() {
+        _uiState.update { state ->
+            val enabled = !state.settings.soundEnabled
+            sound.soundEnabled = enabled
+            val newSettings = state.settings.copy(soundEnabled = enabled)
+            storage.saveSettings(newSettings)
+            if (enabled) sound.playTick()
+            state.copy(settings = newSettings)
+        }
+    }
+
+    fun toggleVibration() {
+        _uiState.update { state ->
+            val enabled = !state.settings.vibrationEnabled
+            sound.vibrationEnabled = enabled
+            val newSettings = state.settings.copy(vibrationEnabled = enabled)
+            storage.saveSettings(newSettings)
+            if (enabled) sound.vibrateLight()
+            state.copy(settings = newSettings)
+        }
+    }
+
+    fun addPlayer(name: String, avatar: String) {
+        val trimmed = name.trim()
+        if (trimmed.isEmpty()) return
+        _uiState.update { state ->
+            if (state.players.size >= 12) return@update state
+            val updated = state.players + Player(
+                id = UUID.randomUUID().toString(),
+                name = trimmed,
+                avatar = avatar.ifBlank { AVAILABLE_AVATARS[state.players.size % AVAILABLE_AVATARS.size] },
+                score = 0,
+            )
+            storage.savePlayers(updated)
+            sound.playTombak()
+            state.copy(players = updated)
+        }
+    }
+
+    fun removePlayer(playerId: String) {
+        _uiState.update { state ->
+            if (state.players.size <= 2) return@update state
+            val updated = state.players.filterNot { it.id == playerId }
+            storage.savePlayers(updated)
+            sound.playTick()
+            state.copy(players = updated)
+        }
+    }
+
+    fun updatePlayerAvatar(playerId: String, avatar: String) {
+        _uiState.update { state ->
+            val updated = state.players.map {
+                if (it.id == playerId) it.copy(avatar = avatar) else it
+            }
+            storage.savePlayers(updated)
+            sound.playTick()
+            state.copy(players = updated)
+        }
+    }
+
+    fun addScore(playerId: String, delta: Int) {
+        _uiState.update { state ->
+            val updated = state.players.map {
+                if (it.id == playerId) it.copy(score = (it.score + delta).coerceAtLeast(0)) else it
+            }
+            storage.savePlayers(updated)
+            state.copy(players = updated)
+        }
+    }
+
+    fun addScores(deltas: Map<String, Int>) {
+        if (deltas.isEmpty()) return
+        _uiState.update { state ->
+            val updated = state.players.map { p ->
+                val d = deltas[p.id] ?: 0
+                if (d == 0) p else p.copy(score = (p.score + d).coerceAtLeast(0))
+            }
+            storage.savePlayers(updated)
+            state.copy(players = updated)
+        }
+    }
+
+    fun resetAllScores() {
+        sound.playTick()
+        _uiState.update { state ->
+            val updated = state.players.map { it.copy(score = 0) }
+            storage.savePlayers(updated)
+            state.copy(players = updated, naqqalLine = "صفحه امتیازها پاک شد! رقابت از صفر شروع شد!")
+        }
+    }
+
+    fun clearGeminiStatus() {
+        _uiState.update { it.copy(geminiStatus = GeminiStatus.Idle) }
+    }
+
+    fun generateFreshCardFor(gameId: GameId) {
+        if (_uiState.value.geminiStatus is GeminiStatus.Loading) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(geminiStatus = GeminiStatus.Loading) }
+            when (gameId) {
+                GameId.TAAROF_BATTLE -> {
+                    when (val res = gemini.generateTaarofScenario()) {
+                        is AiCardResult.Success -> {
+                            taarofDeck.addFreshCard(
+                                TaarofScenario(res.data.title, res.data.scenario, res.data.opener),
+                                toFront = true
+                            )
+                            sound.playWin()
+                            _uiState.update {
+                                it.copy(
+                                    geminiStatus = GeminiStatus.Success("کارت تازه «${res.data.title}» به ابتدای دسته اضافه شد!"),
+                                    freshCardCount = it.freshCardCount + 1,
+                                )
+                            }
+                        }
+                        is AiCardResult.Error -> {
+                            _uiState.update { it.copy(geminiStatus = GeminiStatus.Error(res.messageFa)) }
+                        }
+                    }
+                }
+                GameId.PANTOMIME -> {
+                    when (val res = gemini.generateProverb(proverbsDeck.allItems())) {
+                        is AiCardResult.Success -> {
+                            proverbsDeck.addFreshCard(res.data, toFront = true)
+                            sound.playWin()
+                            _uiState.update {
+                                it.copy(
+                                    geminiStatus = GeminiStatus.Success("ضرب‌المثل تازه «${res.data}» اضافه شد!"),
+                                    freshCardCount = it.freshCardCount + 1,
+                                )
+                            }
+                        }
+                        is AiCardResult.Error -> {
+                            _uiState.update { it.copy(geminiStatus = GeminiStatus.Error(res.messageFa)) }
+                        }
+                    }
+                }
+                GameId.UNINVITED_GUEST -> {
+                    when (val res = gemini.generateLocation()) {
+                        is AiCardResult.Success -> {
+                            locationsDeck.addFreshCard(
+                                LocationItem(res.data.name, res.data.hints),
+                                toFront = true
+                            )
+                            sound.playWin()
+                            _uiState.update {
+                                it.copy(
+                                    geminiStatus = GeminiStatus.Success("مکان تازه «${res.data.name}» اضافه شد!"),
+                                    freshCardCount = it.freshCardCount + 1,
+                                )
+                            }
+                        }
+                        is AiCardResult.Error -> {
+                            _uiState.update { it.copy(geminiStatus = GeminiStatus.Error(res.messageFa)) }
+                        }
+                    }
+                }
+                else -> {
+                    _uiState.update { it.copy(geminiStatus = GeminiStatus.Idle) }
+                }
+            }
+        }
+    }
+
+    fun getAllPenalties(): List<PenaltyItem> = PenaltiesBank.items
+    fun getRandomLocation(): LocationItem = locationsDeck.draw()
+    fun getRandomTaarof(): TaarofScenario = taarofDeck.draw()
+    fun getRandomProverb(): String = proverbsDeck.draw()
+    fun getThreeNaqqaliWords(): List<String> = naqqaliWordsDeck.drawMultiple(3)
+    fun getNaqqaliOpening(): String = naqqaliOpeningsDeck.draw()
+    fun getRandomHafez(): HafezCouplet = hafezDeck.draw()
+    fun getRandomLetter(): String = lettersDeck.draw()
+}
