@@ -35,6 +35,7 @@ import java.util.UUID
 sealed interface AppScreen {
     data object Home : AppScreen
     data object Players : AppScreen
+    data object NightReport : AppScreen
     data class PenaltyWheel(val suggestedLoserId: String? = null) : AppScreen
     data class Rules(val gameId: GameId) : AppScreen
     data class Playing(val gameId: GameId) : AppScreen
@@ -54,6 +55,9 @@ data class PatooghUiState(
     val naqqalLine: String = NaqqalComments.pickHomeGreeting(),
     val geminiStatus: GeminiStatus = GeminiStatus.Idle,
     val freshCardCount: Int = 0,
+    val hafezAiStatus: GeminiStatus = GeminiStatus.Idle,
+    val freshCrazyCategories: List<String>? = null,
+    val freshCrazyCount: Int = 0,
 )
 
 class PatooghViewModel(application: Application) : AndroidViewModel(application) {
@@ -97,7 +101,8 @@ class PatooghViewModel(application: Application) : AndroidViewModel(application)
             it.copy(
                 screen = screen,
                 naqqalLine = line,
-                geminiStatus = GeminiStatus.Idle
+                geminiStatus = GeminiStatus.Idle,
+                hafezAiStatus = GeminiStatus.Idle,
             )
         }
     }
@@ -293,6 +298,48 @@ class PatooghViewModel(application: Application) : AndroidViewModel(application)
                 }
                 else -> {
                     _uiState.update { it.copy(geminiStatus = GeminiStatus.Idle) }
+                }
+            }
+        }
+    }
+
+    fun clearHafezAiStatus() {
+        _uiState.update { it.copy(hafezAiStatus = GeminiStatus.Idle) }
+    }
+
+    fun generateHafezInterpretation(couplet: HafezCouplet) {
+        if (_uiState.value.hafezAiStatus is GeminiStatus.Loading) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(hafezAiStatus = GeminiStatus.Loading) }
+            when (val res = gemini.generateHafezInterpretation(couplet.firstLine, couplet.secondLine)) {
+                is AiCardResult.Success -> {
+                    sound.playWin()
+                    _uiState.update { it.copy(hafezAiStatus = GeminiStatus.Success(res.data)) }
+                }
+                is AiCardResult.Error -> {
+                    _uiState.update { it.copy(hafezAiStatus = GeminiStatus.Error(res.messageFa)) }
+                }
+            }
+        }
+    }
+
+    fun generateFreshCrazyCategories() {
+        if (_uiState.value.geminiStatus is GeminiStatus.Loading) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(geminiStatus = GeminiStatus.Loading) }
+            when (val res = gemini.generateCrazyCategories()) {
+                is AiCardResult.Success -> {
+                    sound.playWin()
+                    _uiState.update {
+                        it.copy(
+                            geminiStatus = GeminiStatus.Success("۳ دسته‌ی دیوانه‌ی تازه با Gemini ساخته شد!"),
+                            freshCrazyCategories = res.data,
+                            freshCrazyCount = it.freshCrazyCount + 1,
+                        )
+                    }
+                }
+                is AiCardResult.Error -> {
+                    _uiState.update { it.copy(geminiStatus = GeminiStatus.Error(res.messageFa)) }
                 }
             }
         }

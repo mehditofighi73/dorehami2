@@ -245,4 +245,112 @@ class GeminiCardGenerator {
             AiCardResult.Error("اتصال به Gemini برقرار نشد؛ بانک آفلاین فعال است.")
         }
     }
+
+    private val hafezSchema = Schema.obj(
+        properties = mapOf(
+            "interpretation" to Schema.string(
+                description = "A witty, warm, clean, colloquial Persian humorous interpretation (2-3 short sentences) of this Hafez couplet"
+            ),
+        )
+    )
+
+    private fun hafezConfig(level: ThinkingLevel) = generationConfig {
+        responseMimeType = "application/json"
+        responseSchema = hafezSchema
+        maxOutputTokens = 2048
+        thinkingConfig = thinkingConfig { thinkingLevel = level }
+    }
+
+    private val primaryHafez by lazy {
+        Firebase.ai.generativeModel("gemini-4-hydrogen", generationConfig = hafezConfig(ThinkingLevel.LOW))
+    }
+    private val fallbackHafez by lazy {
+        Firebase.ai.generativeModel("gemini-3.5-flash-lite", generationConfig = hafezConfig(ThinkingLevel.MINIMAL))
+    }
+
+    private val crazyCatsSchema = Schema.obj(
+        properties = mapOf(
+            "categories" to Schema.array(
+                items = Schema.string(),
+                description = "Exactly 3 hilarious, original, clean Iranian Esm-Famil crazy categories in colloquial Persian"
+            ),
+        )
+    )
+
+    private fun crazyCatsConfig(level: ThinkingLevel) = generationConfig {
+        responseMimeType = "application/json"
+        responseSchema = crazyCatsSchema
+        maxOutputTokens = 2048
+        thinkingConfig = thinkingConfig { thinkingLevel = level }
+    }
+
+    private val primaryCrazyCats by lazy {
+        Firebase.ai.generativeModel("gemini-4-hydrogen", generationConfig = crazyCatsConfig(ThinkingLevel.LOW))
+    }
+    private val fallbackCrazyCats by lazy {
+        Firebase.ai.generativeModel("gemini-3.5-flash-lite", generationConfig = crazyCatsConfig(ThinkingLevel.MINIMAL))
+    }
+
+    suspend fun generateHafezInterpretation(firstLine: String, secondLine: String): AiCardResult<String> {
+        val prompt = """
+            برای این بیت اصیل حافظ یک «تعبیر طنز و خودمونیِ دورهمی» در ۲ تا ۳ جمله‌ی کوتاه و بانمک به فارسی محاوره‌ای بنویس:
+            $firstLine
+            $secondLine
+            بدون هیچ شوخی قومی، مذهبی، سیاسی، جنسی یا الکل. خروجی فقط JSON مطابق اسکیما باشد.
+        """.trimIndent()
+        return try {
+            val jsonText = runWithFallback(primaryHafez, fallbackHafez) { model ->
+                val sb = StringBuilder()
+                model.generateContentStream(prompt).collect { chunk ->
+                    sb.append(chunk.text.orEmpty())
+                }
+                sb.toString()
+            }
+            if (jsonText.isBlank()) {
+                return AiCardResult.Error("پاسخی دریافت نشد؛ می‌توانید خودتان تعبیر خنده‌دار بگویید.")
+            }
+            val interpretation = JSONObject(jsonText).getString("interpretation").trim()
+            if (interpretation.isEmpty()) AiCardResult.Error("متن تعبیر خالی برگشت؛ دوباره تلاش کنید.")
+            else AiCardResult.Success(interpretation)
+        } catch (e: TimeoutCancellationException) {
+            Log.e(TAG, "Hafez interpretation timed out", e)
+            AiCardResult.Error("زمان درخواست تمام شد؛ فال و بازی آفلاین آماده است.")
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed generating Hafez interpretation", e)
+            AiCardResult.Error("اتصال به Gemini برقرار نشد؛ تعبیر خنده‌دار را جمع بگوید!")
+        }
+    }
+
+    suspend fun generateCrazyCategories(): AiCardResult<List<String>> {
+        val prompt = """
+            دقیقاً ۳ دسته‌ی جدید، عجیب، بامزه و کاملاً ایرانی برای بازی «اسم‌وفامیل انفجاری» بساز (شبیه «بهانه‌ی دیر رسیدن به مهمونی» یا «چیزی که ته کیف مامان پیدا می‌شه»).
+            بدون شوخی قومی، مذهبی، سیاسی، جنسی یا الکل. خروجی فقط JSON مطابق اسکیما باشد.
+        """.trimIndent()
+        return try {
+            val jsonText = runWithFallback(primaryCrazyCats, fallbackCrazyCats) { model ->
+                val sb = StringBuilder()
+                model.generateContentStream(prompt).collect { chunk ->
+                    sb.append(chunk.text.orEmpty())
+                }
+                sb.toString()
+            }
+            if (jsonText.isBlank()) {
+                return AiCardResult.Error("پاسخی دریافت نشد؛ دسته‌های آفلاین فعال‌اند.")
+            }
+            val arr = JSONObject(jsonText).getJSONArray("categories")
+            val list = (0 until arr.length()).map { arr.getString(it).trim() }.filter { it.isNotEmpty() }.take(3)
+            if (list.size < 3) AiCardResult.Error("تعداد دسته‌ها کامل نبود؛ دوباره امتحان کنید.")
+            else AiCardResult.Success(list)
+        } catch (e: TimeoutCancellationException) {
+            Log.e(TAG, "Crazy categories timed out", e)
+            AiCardResult.Error("زمان درخواست تمام شد؛ دسته‌های داخلی در دسترس‌اند.")
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed generating crazy categories", e)
+            AiCardResult.Error("سرویس Gemini در دسترس نیست؛ بازی آفلاین آماده است.")
+        }
+    }
 }

@@ -37,6 +37,7 @@ import com.example.ui.games.PantomimeGame
 import com.example.ui.games.TaarofBattleGame
 import com.example.ui.games.UninvitedGuestGame
 import com.example.ui.screens.HomeScreen
+import com.example.ui.screens.NightReportScreen
 import com.example.ui.screens.PenaltyWheelScreen
 import com.example.ui.screens.PlayersScreen
 import com.example.ui.theme.PatooghTheme
@@ -92,6 +93,7 @@ private fun PatooghApp(vm: PatooghViewModel) {
                             onToggleVibration = vm::toggleVibration,
                             onOpenPlayers = { vm.navigateTo(AppScreen.Players) },
                             onOpenPenaltyWheel = { vm.navigateTo(AppScreen.PenaltyWheel()) },
+                            onOpenNightReport = { vm.navigateTo(AppScreen.NightReport) },
                             onSelectGame = { game -> vm.navigateTo(AppScreen.Rules(game)) },
                         )
 
@@ -107,6 +109,18 @@ private fun PatooghApp(vm: PatooghViewModel) {
                             onChangeAvatar = vm::updatePlayerAvatar,
                             onAdjustScore = vm::addScore,
                             onResetScores = vm::resetAllScores,
+                        )
+
+                        is AppScreen.NightReport -> NightReportScreen(
+                            players = state.players,
+                            freshCardCount = state.freshCardCount + state.freshCrazyCount,
+                            sound = vm.sound,
+                            themeMode = state.settings.themeMode,
+                            soundEnabled = state.settings.soundEnabled,
+                            onBack = vm::navigateBack,
+                            onToggleTheme = vm::toggleTheme,
+                            onToggleSound = vm::toggleSound,
+                            onOpenPenaltyWheel = { loserId -> vm.navigateTo(AppScreen.PenaltyWheel(loserId)) },
                         )
 
                         is AppScreen.PenaltyWheel -> PenaltyWheelScreen(
@@ -127,7 +141,8 @@ private fun PatooghApp(vm: PatooghViewModel) {
                             BackHandler { vm.navigateBack() }
                             val supportsGemini = screen.gameId == GameId.TAAROF_BATTLE ||
                                 screen.gameId == GameId.PANTOMIME ||
-                                screen.gameId == GameId.UNINVITED_GUEST
+                                screen.gameId == GameId.UNINVITED_GUEST ||
+                                screen.gameId == GameId.ESM_FAMIL
                             Column(modifier = Modifier.fillMaxSize()) {
                                 PatooghTopBar(
                                     title = screen.gameId.title,
@@ -142,7 +157,10 @@ private fun PatooghApp(vm: PatooghViewModel) {
                                     playerCount = state.players.size,
                                     geminiStatus = state.geminiStatus,
                                     onGenerateFreshCard = if (supportsGemini) {
-                                        { vm.generateFreshCardFor(screen.gameId) }
+                                        {
+                                            if (screen.gameId == GameId.ESM_FAMIL) vm.generateFreshCrazyCategories()
+                                            else vm.generateFreshCardFor(screen.gameId)
+                                        }
                                     } else null,
                                     onStart = { vm.navigateTo(AppScreen.Playing(screen.gameId)) },
                                     onOpenPlayers = { vm.navigateTo(AppScreen.Players) },
@@ -193,6 +211,10 @@ private fun PatooghApp(vm: PatooghViewModel) {
                             GameId.ESM_FAMIL -> EsmFamilGame(
                                 players = state.players,
                                 drawLetter = vm::getRandomLetter,
+                                geminiStatus = state.geminiStatus,
+                                freshCrazyCategories = state.freshCrazyCategories,
+                                freshCrazyCount = state.freshCrazyCount,
+                                onGenerateCrazyCategories = vm::generateFreshCrazyCategories,
                                 sound = vm.sound,
                                 themeMode = state.settings.themeMode,
                                 soundEnabled = state.settings.soundEnabled,
@@ -232,6 +254,9 @@ private fun PatooghApp(vm: PatooghViewModel) {
                             GameId.HAFEZ_FAL -> HafezFalGame(
                                 players = state.players,
                                 drawHafez = vm::getRandomHafez,
+                                hafezAiStatus = state.hafezAiStatus,
+                                onGenerateInterpretation = vm::generateHafezInterpretation,
+                                onClearInterpretation = vm::clearHafezAiStatus,
                                 sound = vm.sound,
                                 themeMode = state.settings.themeMode,
                                 soundEnabled = state.settings.soundEnabled,

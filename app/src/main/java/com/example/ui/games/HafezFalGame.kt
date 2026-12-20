@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
@@ -25,9 +26,11 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -44,6 +47,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.GeminiStatus
 import com.example.core.SoundEngine
 import com.example.data.GameId
 import com.example.data.HafezCouplet
@@ -56,6 +60,9 @@ import com.example.ui.theme.PatooghColors
 fun HafezFalGame(
     players: List<Player>,
     drawHafez: () -> HafezCouplet,
+    hafezAiStatus: GeminiStatus,
+    onGenerateInterpretation: (HafezCouplet) -> Unit,
+    onClearInterpretation: () -> Unit,
     sound: SoundEngine,
     themeMode: AppThemeMode,
     soundEnabled: Boolean,
@@ -108,6 +115,7 @@ fun HafezFalGame(
                             ownerIdx = idx
                             currentFal = null
                             winnerPickedId = null
+                            onClearInterpretation()
                         },
                         label = { Text("${p.avatar} ${p.name}") },
                     )
@@ -157,6 +165,7 @@ fun HafezFalGame(
                         sound.playWin()
                         currentFal = drawHafez()
                         winnerPickedId = null
+                        onClearInterpretation()
                     },
                     colors = ButtonDefaults.buttonColors(
                         containerColor = accent,
@@ -222,6 +231,55 @@ fun HafezFalGame(
                     }
                 }
 
+                // Optional humorous AI interpretation via Gemini
+                OutlinedButton(
+                    onClick = { onGenerateInterpretation(fal) },
+                    enabled = hafezAiStatus !is GeminiStatus.Loading,
+                    border = BorderStroke(1.5.dp, palette.secondaryLight.copy(alpha = 0.75f)),
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp)
+                        .testTag("hafez_ai_interpret_button"),
+                ) {
+                    if (hafezAiStatus is GeminiStatus.Loading) {
+                        CircularProgressIndicator(
+                            color = palette.secondaryLight,
+                            strokeWidth = 2.dp,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text("در حال نوشتن تعبیر طنز...", color = palette.secondaryLight)
+                    } else {
+                        Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = palette.secondaryLight)
+                        Spacer(Modifier.width(6.dp))
+                        Text("تعبیر طنز با Gemini (اختیاری)", color = palette.secondaryLight)
+                    }
+                }
+                when (hafezAiStatus) {
+                    is GeminiStatus.Success -> Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = palette.secondary.copy(alpha = 0.16f),
+                        border = BorderStroke(1.dp, palette.secondaryLight),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Text("✨ تعبیرِ بانمکِ Gemini:", style = MaterialTheme.typography.labelLarge, color = palette.secondaryLight)
+                            Text(hafezAiStatus.message, style = MaterialTheme.typography.bodyLarge, color = palette.textPrimary)
+                        }
+                    }
+                    is GeminiStatus.Error -> Text(
+                        text = hafezAiStatus.message,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = palette.primaryLight,
+                        textAlign = TextAlign.Center,
+                    )
+                    else -> Unit
+                }
+
                 Text(
                     text = "بقیه هرکدام یک تعبیر خنده‌دار بگویند!\nبهترین تعبیرگر را انتخاب کن (+۵ امتیاز):",
                     style = MaterialTheme.typography.titleMedium,
@@ -282,6 +340,7 @@ fun HafezFalGame(
                         ownerIdx = (ownerIdx + 1) % players.size
                         currentFal = null
                         winnerPickedId = null
+                        onClearInterpretation()
                     },
                     colors = ButtonDefaults.buttonColors(
                         containerColor = palette.primary,

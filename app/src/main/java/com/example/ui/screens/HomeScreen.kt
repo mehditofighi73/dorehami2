@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Casino
+import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.Vibration
@@ -76,6 +77,7 @@ fun HomeScreen(
     onToggleVibration: () -> Unit,
     onOpenPlayers: () -> Unit,
     onOpenPenaltyWheel: () -> Unit,
+    onOpenNightReport: () -> Unit,
     onSelectGame: (GameId) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -193,53 +195,91 @@ fun HomeScreen(
                 NaqqalBanner(text = naqqalLine)
             }
 
-            // Quick Starter / Chai-Pourer Random Picker
+            // Quick Starter Picker & End-of-Night Report Row
             item {
-                Surface(
-                    onClick = {
-                        if (players.isNotEmpty()) {
-                            showStarterPicker = true
-                            finalStarter = null
-                            highlightedPlayer = players.first()
-                            isRollingStarter = true
-                            scope.launch {
-                                repeat(14) { step ->
-                                    highlightedPlayer = players.random()
-                                    sound.playTick()
-                                    delay(55L + step * 16L)
-                                }
-                                val chosen = players.random()
-                                highlightedPlayer = chosen
-                                finalStarter = chosen
-                                isRollingStarter = false
-                                sound.playApplause()
-                            }
-                        }
-                    },
-                    shape = RoundedCornerShape(18.dp),
-                    color = palette.primary.copy(alpha = 0.14f),
-                    border = BorderStroke(1.dp, palette.primary.copy(alpha = 0.55f)),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("home_random_starter_button"),
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically,
+                    Surface(
+                        onClick = {
+                            if (players.isNotEmpty()) {
+                                showStarterPicker = true
+                                finalStarter = null
+                                highlightedPlayer = players.first()
+                                isRollingStarter = true
+                                scope.launch {
+                                    repeat(14) { step ->
+                                        highlightedPlayer = players.random()
+                                        sound.playTick()
+                                        delay(55L + step * 16L)
+                                    }
+                                    val chosen = players.random()
+                                    highlightedPlayer = chosen
+                                    finalStarter = chosen
+                                    isRollingStarter = false
+                                    sound.playApplause()
+                                }
+                            }
+                        },
+                        shape = RoundedCornerShape(18.dp),
+                        color = palette.primary.copy(alpha = 0.14f),
+                        border = BorderStroke(1.dp, palette.primary.copy(alpha = 0.55f)),
+                        modifier = Modifier
+                            .weight(1.25f)
+                            .testTag("home_random_starter_button"),
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Shuffle,
-                            contentDescription = "قرعه‌کشی شروع‌کننده",
-                            tint = palette.primaryLight,
-                            modifier = Modifier.size(20.dp),
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            text = "قرعه‌کشی: کی شروع کنه / چای بریزه؟ 🫖",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = palette.primaryLight,
-                        )
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 12.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Shuffle,
+                                contentDescription = "قرعه‌کشی شروع‌کننده",
+                                tint = palette.primaryLight,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = "کی شروع کنه؟ 🫖",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = palette.primaryLight,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+
+                    Surface(
+                        onClick = onOpenNightReport,
+                        shape = RoundedCornerShape(18.dp),
+                        color = palette.secondary.copy(alpha = 0.15f),
+                        border = BorderStroke(1.dp, palette.secondaryLight.copy(alpha = 0.55f)),
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("home_night_report_button"),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 12.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.EmojiEvents,
+                                contentDescription = "کارنامه‌ی امشب",
+                                tint = palette.secondaryLight,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = "کارنامه‌ی امشب",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = palette.secondaryLight,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
                 }
             }
