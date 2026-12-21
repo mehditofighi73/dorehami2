@@ -30,11 +30,15 @@ import com.example.ui.components.EslimiBackground
 import com.example.ui.components.PatooghTopBar
 import com.example.ui.components.RulesGateScreen
 import com.example.ui.games.EsmFamilGame
+import com.example.ui.games.GolYaPoochGame
 import com.example.ui.games.HafezFalGame
+import com.example.ui.games.HaftSangGame
 import com.example.ui.games.MosharehGame
 import com.example.ui.games.NaqqaliGame
 import com.example.ui.games.PantomimeGame
+import com.example.ui.games.ShahDozdVazirGame
 import com.example.ui.games.TaarofBattleGame
+import com.example.ui.games.TwentyQuestionsGame
 import com.example.ui.games.UninvitedGuestGame
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.NightReportScreen
@@ -108,11 +112,13 @@ private fun PatooghApp(vm: PatooghViewModel) {
                             onRemovePlayer = vm::removePlayer,
                             onChangeAvatar = vm::updatePlayerAvatar,
                             onAdjustScore = vm::addScore,
+                            onAddScores = vm::addScores,
                             onResetScores = vm::resetAllScores,
                         )
 
                         is AppScreen.NightReport -> NightReportScreen(
                             players = state.players,
+                            matchHistory = state.matchHistory,
                             freshCardCount = state.freshCardCount + state.freshCrazyCount,
                             sound = vm.sound,
                             themeMode = state.settings.themeMode,
@@ -120,6 +126,7 @@ private fun PatooghApp(vm: PatooghViewModel) {
                             onBack = vm::navigateBack,
                             onToggleTheme = vm::toggleTheme,
                             onToggleSound = vm::toggleSound,
+                            onClearHistory = vm::clearMatchHistory,
                             onOpenPenaltyWheel = { loserId -> vm.navigateTo(AppScreen.PenaltyWheel(loserId)) },
                         )
 
@@ -142,7 +149,9 @@ private fun PatooghApp(vm: PatooghViewModel) {
                             val supportsGemini = screen.gameId == GameId.TAAROF_BATTLE ||
                                 screen.gameId == GameId.PANTOMIME ||
                                 screen.gameId == GameId.UNINVITED_GUEST ||
-                                screen.gameId == GameId.ESM_FAMIL
+                                screen.gameId == GameId.ESM_FAMIL ||
+                                screen.gameId == GameId.HAFT_SANG ||
+                                screen.gameId == GameId.TWENTY_QUESTIONS
                             Column(modifier = Modifier.fillMaxSize()) {
                                 PatooghTopBar(
                                     title = screen.gameId.title,
@@ -169,6 +178,67 @@ private fun PatooghApp(vm: PatooghViewModel) {
                         }
 
                         is AppScreen.Playing -> when (screen.gameId) {
+                            GameId.GOL_YA_POOCH -> GolYaPoochGame(
+                                players = state.players,
+                                sound = vm.sound,
+                                themeMode = state.settings.themeMode,
+                                soundEnabled = state.settings.soundEnabled,
+                                onBack = vm::navigateBack,
+                                onToggleTheme = vm::toggleTheme,
+                                onToggleSound = vm::toggleSound,
+                                onAddScores = vm::addScores,
+                                onRecordMatch = vm::recordMatch,
+                                onOpenPenaltyWheel = { loserId -> vm.navigateTo(AppScreen.PenaltyWheel(loserId)) },
+                            )
+
+                            GameId.SHAH_DOZD_VAZIR -> ShahDozdVazirGame(
+                                players = state.players,
+                                sound = vm.sound,
+                                themeMode = state.settings.themeMode,
+                                soundEnabled = state.settings.soundEnabled,
+                                onBack = vm::navigateBack,
+                                onToggleTheme = vm::toggleTheme,
+                                onToggleSound = vm::toggleSound,
+                                onAddScores = vm::addScores,
+                                onRecordMatch = vm::recordMatch,
+                                onOpenPenaltyWheel = { loserId -> vm.navigateTo(AppScreen.PenaltyWheel(loserId)) },
+                            )
+
+                            GameId.TWENTY_QUESTIONS -> TwentyQuestionsGame(
+                                players = state.players,
+                                drawTwentyQ = vm::getRandomTwentyQ,
+                                drawChistan = vm::getRandomChistan,
+                                geminiStatus = state.geminiStatus,
+                                freshCardCount = state.freshCardCount,
+                                onGenerateFreshCard = { vm.generateFreshCardFor(GameId.TWENTY_QUESTIONS) },
+                                sound = vm.sound,
+                                themeMode = state.settings.themeMode,
+                                soundEnabled = state.settings.soundEnabled,
+                                onBack = vm::navigateBack,
+                                onToggleTheme = vm::toggleTheme,
+                                onToggleSound = vm::toggleSound,
+                                onAddScore = vm::addScore,
+                                onRecordMatch = vm::recordMatch,
+                            )
+
+                            GameId.HAFT_SANG -> HaftSangGame(
+                                players = state.players,
+                                drawCard = vm::getRandomHaftSangCard,
+                                drawTwist = vm::getRandomHaftSangTwist,
+                                geminiStatus = state.geminiStatus,
+                                freshCardCount = state.freshCardCount,
+                                onGenerateFreshCard = { vm.generateFreshCardFor(GameId.HAFT_SANG) },
+                                sound = vm.sound,
+                                themeMode = state.settings.themeMode,
+                                soundEnabled = state.settings.soundEnabled,
+                                onBack = vm::navigateBack,
+                                onToggleTheme = vm::toggleTheme,
+                                onToggleSound = vm::toggleSound,
+                                onAddScores = vm::addScores,
+                                onRecordMatch = vm::recordMatch,
+                                onOpenPenaltyWheel = { loserId -> vm.navigateTo(AppScreen.PenaltyWheel(loserId)) },
+                            )
+
                             GameId.UNINVITED_GUEST -> UninvitedGuestGame(
                                 players = state.players,
                                 drawLocation = vm::getRandomLocation,

@@ -82,7 +82,20 @@ fun HomeScreen(
     modifier: Modifier = Modifier,
 ) {
     val palette = PatooghColors.current
-    val mainGames = GameId.entries.filter { !it.isAppendix }
+    val mainGames = remember {
+        listOf(
+            GameId.GOL_YA_POOCH,
+            GameId.SHAH_DOZD_VAZIR,
+            GameId.TWENTY_QUESTIONS,
+            GameId.HAFT_SANG,
+            GameId.UNINVITED_GUEST,
+            GameId.TAAROF_BATTLE,
+            GameId.MOSHAREH,
+            GameId.ESM_FAMIL,
+            GameId.PANTOMIME,
+            GameId.NAQQALI,
+        )
+    }
     val appendix = GameId.HAFEZ_FAL
     val leader = players.maxByOrNull { it.score }
     val scope = rememberCoroutineScope()
@@ -409,7 +422,7 @@ fun HomeScreen(
                 }
             }
 
-            // 2-column grid of the 6 core Persian games
+            // 2-column balanced grid of all 10 Persian party games
             val pairs = mainGames.chunked(2)
             items(pairs.size) { rowIdx ->
                 val rowGames = pairs[rowIdx]
@@ -420,6 +433,9 @@ fun HomeScreen(
                     rowGames.forEach { game ->
                         GameTileCard(
                             game = game,
+                            isNew = game == GameId.GOL_YA_POOCH ||
+                                game == GameId.SHAH_DOZD_VAZIR ||
+                                game == GameId.TWENTY_QUESTIONS,
                             onClick = { onSelectGame(game) },
                             modifier = Modifier.weight(1f),
                         )
@@ -604,6 +620,7 @@ fun HomeScreen(
 @Composable
 private fun GameTileCard(
     game: GameId,
+    isNew: Boolean = false,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -615,7 +632,7 @@ private fun GameTileCard(
             .testTag("game_tile_${game.name.lowercase()}"),
         shape = RoundedCornerShape(24.dp),
         color = palette.surface.copy(alpha = 0.96f),
-        border = BorderStroke(1.5.dp, game.accentColor.copy(alpha = 0.65f)),
+        border = BorderStroke(if (isNew) 2.dp else 1.5.dp, game.accentColor.copy(alpha = if (isNew) 0.9f else 0.65f)),
         shadowElevation = 5.dp,
     ) {
         Box(
@@ -631,20 +648,35 @@ private fun GameTileCard(
                 )
                 .padding(12.dp),
         ) {
-            // Decorative tiny corner tile dots
+            // Decorative tiny corner tile dots or NEW badge
+            if (isNew) {
+                Surface(
+                    shape = RoundedCornerShape(50.dp),
+                    color = palette.danger.copy(alpha = 0.9f),
+                    modifier = Modifier.align(Alignment.TopEnd),
+                ) {
+                    Text(
+                        text = "جدید",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = palette.textPrimary,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                    )
+                }
+            } else {
+                Box(
+                    Modifier
+                        .size(6.dp)
+                        .align(Alignment.TopEnd)
+                        .clip(CircleShape)
+                        .background(palette.primary.copy(alpha = 0.6f))
+                )
+            }
             Box(
                 Modifier
                     .size(6.dp)
                     .align(Alignment.TopStart)
                     .clip(CircleShape)
                     .background(game.accentColor.copy(alpha = 0.7f))
-            )
-            Box(
-                Modifier
-                    .size(6.dp)
-                    .align(Alignment.TopEnd)
-                    .clip(CircleShape)
-                    .background(palette.primary.copy(alpha = 0.6f))
             )
 
             Column(

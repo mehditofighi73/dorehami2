@@ -28,6 +28,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Casino
 import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -51,6 +53,7 @@ import androidx.compose.ui.unit.sp
 import com.example.core.SoundEngine
 import com.example.core.getFunRankTitle
 import com.example.core.toFa
+import com.example.data.MatchRecord
 import com.example.data.Player
 import com.example.ui.components.PatooghTopBar
 import com.example.ui.theme.AppThemeMode
@@ -59,6 +62,7 @@ import com.example.ui.theme.PatooghColors
 @Composable
 fun NightReportScreen(
     players: List<Player>,
+    matchHistory: List<MatchRecord>,
     freshCardCount: Int,
     sound: SoundEngine,
     themeMode: AppThemeMode,
@@ -66,6 +70,7 @@ fun NightReportScreen(
     onBack: () -> Unit,
     onToggleTheme: () -> Unit,
     onToggleSound: () -> Unit,
+    onClearHistory: () -> Unit,
     onOpenPenaltyWheel: (String?) -> Unit,
 ) {
     BackHandler { onBack() }
@@ -98,6 +103,13 @@ fun NightReportScreen(
             }
             if (freshCardCount > 0) {
                 appendLine("✨ کارت‌های تازه‌ی Gemini ساخته‌شده: ${freshCardCount.toFa()}")
+            }
+            if (matchHistory.isNotEmpty()) {
+                appendLine()
+                appendLine("🎮 بازی‌های ثبت‌شده: ${matchHistory.size.toFa()} مسابقه")
+                matchHistory.take(5).forEach { rec ->
+                    appendLine("• ${rec.gameTitle}: برنده ${rec.winnerLabel} (${rec.scoreSummary})")
+                }
             }
             appendLine()
             appendLine("شب‌نشینیِ توی گوشی — پاتوق")
@@ -313,6 +325,80 @@ fun NightReportScreen(
                             color = palette.dangerLight,
                             style = MaterialTheme.typography.titleMedium,
                         )
+                    }
+                }
+            }
+
+            // Match History Section
+            if (matchHistory.isNotEmpty()) {
+                item {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 6.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Icon(Icons.Rounded.History, contentDescription = null, tint = palette.secondaryLight)
+                            Text(
+                                text = "تاریخچه‌ی بازی‌های امشب (${matchHistory.size.toFa()})",
+                                style = MaterialTheme.typography.titleLarge,
+                                color = palette.secondaryLight,
+                            )
+                        }
+                        OutlinedButton(
+                            onClick = onClearHistory,
+                            border = BorderStroke(1.dp, palette.dangerLight.copy(alpha = 0.5f)),
+                        ) {
+                            Icon(
+                                Icons.Rounded.DeleteOutline,
+                                contentDescription = "پاک کردن تاریخچه",
+                                tint = palette.dangerLight,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text("پاک کردن", color = palette.dangerLight, style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
+                }
+                itemsIndexed(matchHistory, key = { _, m -> m.id }) { _, rec ->
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = palette.surface.copy(alpha = 0.9f),
+                        border = BorderStroke(1.dp, palette.borderAccent.copy(alpha = 0.35f)),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Text(
+                                    text = rec.gameTitle,
+                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = palette.primaryLight,
+                                )
+                                Text(
+                                    text = "🏆 ${rec.winnerLabel}",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = palette.success,
+                                )
+                            }
+                            if (rec.scoreSummary.isNotBlank()) {
+                                Text(
+                                    text = rec.scoreSummary,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = palette.textSecondary,
+                                )
+                            }
+                        }
                     }
                 }
             }

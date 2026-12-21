@@ -20,7 +20,57 @@ enum class GameId(
     val ruleLines: List<String>,
     val accentHex: Long,
     val isAppendix: Boolean = false,
+    val isFeatured: Boolean = false,
 ) {
+    HAFT_SANG(
+        title = "هفت‌سنگِ پیشرفته",
+        subtitle = "پانتومیم + تابو + امتیاز گروهی",
+        emoji = "🪨",
+        minPlayers = 2,
+        ruleLines = listOf(
+            "بازیکن‌ها به ۲ تیم تقسیم می‌شوند؛ هر سنگ یک کارت پیشرفته (پانتومیم، تابو یا یک‌کلمه‌ای) با چالش حرکتی دارد.",
+            "با هر حدس درست یک سنگ می‌افتد و امتیازِ همان سنگ (۱ تا ۳) ثبت می‌شود؛ افتادنِ کلِ ۷ سنگ = ۵ امتیاز بونوس!",
+            "در پایان هر نوبت می‌توانید داوری را اصلاح کنید و امتیازها را مستقیم برای اعضای تیم ثبت نمایید!"
+        ),
+        accentHex = 0xFF22D3EE,
+        isFeatured = false,
+    ),
+    GOL_YA_POOCH(
+        title = "گل یا پوچِ تیمی",
+        subtitle = "بلوف و چشم‌خوانی!",
+        emoji = "🤲",
+        minPlayers = 2,
+        ruleLines = listOf(
+            "دو تیم تشکیل می‌شوند؛ میزبان مخفیانه «گل» را در یکی از مشت‌ها پنهان می‌کند (با گزینه‌ی شاه‌گل ۲ امتیازی!).",
+            "تیم مقابل می‌تواند با «پوچ‌گیری» دست‌های خالی را باز کند یا با «گل اینجاست!» شانسش را بزند.",
+            "در پایان مسابقه امتیازهای تیمی را مستقیم برای همه‌ی اعضای هر تیم در جدول اصلی ثبت کنید!"
+        ),
+        accentHex = 0xFF10B981,
+    ),
+    SHAH_DOZD_VAZIR(
+        title = "شاه، دزد، وزیر",
+        subtitle = "کاغذقرعه‌ی کلاسیک",
+        emoji = "👑",
+        minPlayers = 3,
+        ruleLines = listOf(
+            "هر بازیکن با نگه‌داشتن کارت، نقش مخفی‌اش (شاه، وزیر، دزد، جلاد، عسس یا رعیت) را می‌بیند.",
+            "شاه و وزیر معرفی می‌شوند؛ وزیر باید از بین بقیه‌ی جمع و با پرسیدن سؤال، «دزد» را تشخیص دهد.",
+            "اگر درست بگوید شاه حکمِ خنده‌دار را برای دزد صادر می‌کند؛ اگر اشتباه کند، خودش جریمه می‌شود!"
+        ),
+        accentHex = 0xFFF59E0B,
+    ),
+    TWENTY_QUESTIONS(
+        title = "بیست‌سؤالی و چیستان",
+        subtitle = "معمای اصیل ایرانی",
+        emoji = "🏺",
+        minPlayers = 2,
+        ruleLines = listOf(
+            "در حالت بیست‌سؤالی، یک نفر جواب مخفی را می‌بیند و به سؤال‌ها فقط «آره / نه / نصفه‌نیمه» جواب می‌دهد.",
+            "هر ۵ سؤال یک سرنخ جدید باز می‌شود؛ هرچه زودتر حدس بزنید امتیاز بیشتری می‌گیرید!",
+            "در حالت چیستان، معماهای منظوم ایرانی را حدس بزنید و امتیاز را به برنده‌ی اول بدهید."
+        ),
+        accentHex = 0xFF06B6D4,
+    ),
     UNINVITED_GUEST(
         title = "مهمون ناخونده",
         subtitle = "کی لو می‌ره؟",
@@ -109,6 +159,21 @@ enum class GameId(
 
     val accentColor: Color get() = Color(accentHex)
 }
+
+data class HaftSangCard(
+    val phrase: String,
+    val category: String,
+    val difficulty: Int, // 1 = ساده (+1), 2 = متوسط (+2), 3 = سخت (+3)
+    val tabooWords: List<String>,
+)
+
+data class MatchRecord(
+    val id: String,
+    val gameTitle: String,
+    val winnerLabel: String,
+    val scoreSummary: String,
+    val timestampMs: Long,
+)
 
 data class LocationItem(
     val name: String,

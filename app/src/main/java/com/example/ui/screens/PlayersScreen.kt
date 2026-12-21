@@ -8,6 +8,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -27,6 +29,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material3.AlertDialog
@@ -61,6 +64,7 @@ import com.example.ui.components.PatooghTopBar
 import com.example.ui.theme.AppThemeMode
 import com.example.ui.theme.PatooghColors
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PlayersScreen(
     players: List<Player>,
@@ -73,6 +77,7 @@ fun PlayersScreen(
     onRemovePlayer: (String) -> Unit,
     onChangeAvatar: (String, String) -> Unit,
     onAdjustScore: (String, Int) -> Unit,
+    onAddScores: (Map<String, Int>) -> Unit,
     onResetScores: () -> Unit,
 ) {
     BackHandler { onBack() }
@@ -80,6 +85,8 @@ fun PlayersScreen(
     var newName by remember { mutableStateOf("") }
     var selectedAvatar by remember { mutableStateOf(AVAILABLE_AVATARS[0]) }
     var showResetDialog by remember { mutableStateOf(false) }
+    var showGroupScoreDialog by remember { mutableStateOf(false) }
+    var selectedGroupIds by remember { mutableStateOf<Set<String>>(emptySet()) }
 
     val sortedPlayers = remember(players) {
         players.sortedByDescending { it.score }
@@ -185,31 +192,54 @@ fun PlayersScreen(
                 }
             }
 
-            // Leaderboard Header + Reset
+            // Leaderboard Header + Group Score + Reset
             item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = "جدول امتیاز و لقب‌ها",
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = palette.textPrimary,
-                    )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "جدول امتیاز و لقب‌ها",
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = palette.textPrimary,
+                        )
+                        OutlinedButton(
+                            onClick = { showResetDialog = true },
+                            border = BorderStroke(1.dp, palette.dangerLight.copy(alpha = 0.6f)),
+                            modifier = Modifier.testTag("reset_scores_button"),
+                        ) {
+                            Icon(
+                                Icons.Rounded.Refresh,
+                                contentDescription = "صفر کردن امتیازها",
+                                tint = palette.dangerLight,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text("صفر کردن", color = palette.dangerLight)
+                        }
+                    }
                     OutlinedButton(
-                        onClick = { showResetDialog = true },
-                        border = BorderStroke(1.dp, palette.dangerLight.copy(alpha = 0.6f)),
-                        modifier = Modifier.testTag("reset_scores_button"),
+                        onClick = {
+                            selectedGroupIds = emptySet()
+                            showGroupScoreDialog = true
+                        },
+                        border = BorderStroke(1.5.dp, palette.secondaryLight),
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(50.dp)
+                            .testTag("open_group_score_button"),
                     ) {
                         Icon(
-                            Icons.Rounded.Refresh,
-                            contentDescription = "صفر کردن امتیازها",
-                            tint = palette.dangerLight,
-                            modifier = Modifier.size(18.dp),
+                            Icons.Rounded.Groups,
+                            contentDescription = "ثبت امتیاز گروهی",
+                            tint = palette.secondaryLight,
+                            modifier = Modifier.size(20.dp),
                         )
-                        Spacer(Modifier.width(4.dp))
-                        Text("صفر کردن", color = palette.dangerLight)
+                        Spacer(Modifier.width(8.dp))
+                        Text("ثبت امتیاز گروهی (انتخاب چند بازیکن)", color = palette.secondaryLight)
                     }
                 }
             }
@@ -313,6 +343,88 @@ fun PlayersScreen(
             dismissButton = {
                 TextButton(onClick = { showResetDialog = false }) {
                     Text("انصراف", color = palette.textPrimary)
+                }
+            },
+        )
+    }
+
+    if (showGroupScoreDialog) {
+        AlertDialog(
+            onDismissRequest = { showGroupScoreDialog = false },
+            containerColor = palette.surfaceElevated,
+            title = {
+                Text("ثبت امتیاز گروهی", color = palette.primaryLight)
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(
+                        text = "اعضای تیم برنده را انتخاب کنید و امتیاز گروهی بدهید:",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = palette.textSecondary,
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        players.forEach { p ->
+                            val selected = p.id in selectedGroupIds
+                            Surface(
+                                onClick = {
+                                    selectedGroupIds = if (selected) {
+                                        selectedGroupIds - p.id
+                                    } else {
+                                        selectedGroupIds + p.id
+                                    }
+                                },
+                                shape = RoundedCornerShape(50.dp),
+                                color = if (selected) palette.secondary.copy(alpha = 0.25f) else palette.surface,
+                                border = BorderStroke(
+                                    1.5.dp,
+                                    if (selected) palette.secondaryLight else palette.borderAccent.copy(alpha = 0.35f),
+                                ),
+                            ) {
+                                Text(
+                                    text = "${p.avatar} ${p.name}",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = if (selected) palette.secondaryLight else palette.textPrimary,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                )
+                            }
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        listOf(5, 10, 15, -5).forEach { delta ->
+                            Button(
+                                onClick = {
+                                    if (selectedGroupIds.isNotEmpty()) {
+                                        onAddScores(selectedGroupIds.associateWith { delta })
+                                        showGroupScoreDialog = false
+                                    }
+                                },
+                                enabled = selectedGroupIds.isNotEmpty(),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = if (delta > 0) palette.primary else palette.danger,
+                                    contentColor = if (delta > 0) palette.backgroundDeep else palette.textPrimary,
+                                ),
+                                shape = RoundedCornerShape(14.dp),
+                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 10.dp),
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Text(
+                                    text = if (delta > 0) "+${delta.toFa()}" else delta.toFa(),
+                                    style = MaterialTheme.typography.labelLarge,
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showGroupScoreDialog = false }) {
+                    Text("بستن", color = palette.textPrimary)
                 }
             },
         )
