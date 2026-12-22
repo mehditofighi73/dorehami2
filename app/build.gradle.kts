@@ -10,13 +10,13 @@ plugins {
 
 android {
   namespace = "com.example"
-  compileSdk { version = release(37) { minorApiLevel = 0 } }
+  compileSdk { version = release(36) { minorApiLevel = 0 } }
 
   defaultConfig {
     // Keep the registered Firebase Android app identity until a replacement is registered.
     applicationId = "com.aistudio.patoogh.kzxqmp"
     minSdk = 24
-    targetSdk = 37
+    targetSdk = 36
     versionCode = 2
     versionName = "1.0.0"
 

@@ -8,7 +8,7 @@
 - نام لاتین: Patogh2
 - Application ID فعلی: `com.aistudio.patoogh.kzxqmp`
 - حداقل Android: API 24
-- Target SDK: API 37
+- Compile/Target SDK: API 36
 - نسخهٔ اولیهٔ انتشار: `1.0.0` (versionCode: 2)
 
 > شناسهٔ برنامه عمداً فعلاً تغییر نکرده است تا ثبت فعلی Firebase و هویت نصب حفظ شود. تغییر Application ID به ثبت اپ اندرویدی جدید در Firebase و تنظیم دوبارهٔ App Check نیاز دارد.
