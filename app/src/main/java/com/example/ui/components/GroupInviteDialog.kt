@@ -88,11 +88,30 @@ fun GroupInviteDialog(
     ) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         try {
-            val bitmap = context.contentResolver.openInputStream(uri)?.use { stream ->
-                BitmapFactory.decodeStream(stream)
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            context.contentResolver.openInputStream(uri)?.use { stream ->
+                BitmapFactory.decodeStream(stream, null, bounds)
             }
-            val raw = bitmap?.let { QrCodeHelper.decodeQrFromBitmap(it) }
-            val payload = raw?.let { GroupInviteHelper.decodeInvite(it) }
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+                throw IllegalArgumentException("Invalid image")
+            }
+            var sampleSize = 1
+            while (bounds.outWidth / sampleSize > 2048 || bounds.outHeight / sampleSize > 2048) {
+                sampleSize *= 2
+            }
+            val bitmap = context.contentResolver.openInputStream(uri)?.use { stream ->
+                BitmapFactory.decodeStream(
+                    stream,
+                    null,
+                    BitmapFactory.Options().apply { inSampleSize = sampleSize },
+                )
+            }
+            val payload = try {
+                val raw = bitmap?.let { QrCodeHelper.decodeQrFromBitmap(it) }
+                raw?.let { GroupInviteHelper.decodeInvite(it) }
+            } finally {
+                bitmap?.recycle()
+            }
             if (payload != null) {
                 val ok = onImportGroup(payload)
                 if (ok) {

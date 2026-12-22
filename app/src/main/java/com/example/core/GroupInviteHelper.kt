@@ -36,7 +36,7 @@ object GroupInviteHelper {
                     put(
                         JSONObject()
                             .put("n", p.name.trim().take(18))
-                            .put("a", p.avatar.ifBlank { AVAILABLE_AVATARS.first() })
+                            .put("a", p.avatar.takeIf { it in AVAILABLE_AVATARS } ?: AVAILABLE_AVATARS.first())
                             .put("s", if (includeScores) p.score.coerceAtLeast(0) else 0)
                     )
                 }
@@ -81,7 +81,8 @@ object GroupInviteHelper {
                 val playerName = item.optString("n").trim().take(18)
                 if (playerName.isEmpty()) return@mapNotNull null
                 val fallbackAvatar = AVAILABLE_AVATARS[idx % AVAILABLE_AVATARS.size]
-                val avatar = item.optString("a").trim().ifEmpty { fallbackAvatar }
+                val avatarCandidate = item.optString("a").trim()
+                val avatar = avatarCandidate.takeIf { it in AVAILABLE_AVATARS } ?: fallbackAvatar
                 val score = item.optInt("s", 0).coerceIn(0, 99_999)
                 Player(
                     id = UUID.randomUUID().toString(),
