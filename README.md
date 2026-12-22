@@ -58,13 +58,13 @@
 
 - `GOOGLE_SERVICES_JSON_BASE64`
 
-برای امضای Release این Secrets لازم‌اند:
+برای ساخت CI در همین مخزن، Secret زیر لازم است:
 
-- `ANDROID_KEYSTORE_BASE64`
-- `KEYSTORE_PASSWORD`
-- `KEY_PASSWORD`
+- `GOOGLE_SERVICES_JSON_BASE64`
 
 کلید عمومی reCAPTCHA از resource پروژه fallback می‌شود؛ در صورت نیاز می‌توان مقدار جایگزین را با Secret اختیاری `RECAPTCHA_SITE_KEY` تزریق کرد.
+
+**کلید دائمی امضای Release عمداً در مخزن عمومی کپی نشده است.** اعتبارنامه‌های امضای اصلی در Secrets مخزن خصوصی/اصلی `mehditofighi73/dorehami` باقی می‌مانند و هیچ‌گاه در سورس یا لاگ‌ها نمایش داده نمی‌شوند.
 
 در نبود Firebase config، بازی‌های آفلاین همچنان قابل ساخت و اجرا هستند، اما قابلیت‌های Gemini و App Check فعال نخواهند شد؛ بنابراین انتشار رسمی به Firebase config معتبر نیاز دارد.
 
