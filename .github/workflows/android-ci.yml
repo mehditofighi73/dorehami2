@@ -103,6 +103,20 @@ jobs:
       - name: Run unit tests and build APKs
         run: ./gradlew --no-daemon --no-configuration-cache --stacktrace clean testDebugUnitTest assembleDebug assembleRelease
 
+      - name: Run Android Lint
+        run: ./gradlew --no-daemon --no-configuration-cache lintDebug
+
+      - name: Upload test and lint reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: patogh2-test-and-lint-reports
+          path: |
+            app/build/reports/tests/testDebugUnitTest/
+            app/build/reports/lint-results-debug.html
+          if-no-files-found: ignore
+          retention-days: 14
+
       - name: Verify release APK signature
         id: signature
         shell: bash

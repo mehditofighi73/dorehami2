@@ -40,7 +40,10 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -57,7 +60,9 @@ import com.example.core.getFunRankTitle
 import com.example.core.toFa
 import com.example.data.MatchRecord
 import com.example.data.Player
+import com.example.ui.components.NightlyChallengesCard
 import com.example.ui.components.PatooghTopBar
+import com.example.ui.components.ScoreDistributionChart
 import com.example.ui.theme.AppThemeMode
 import com.example.ui.theme.PatooghColors
 
@@ -85,9 +90,11 @@ fun NightReportScreen(
     val lastPlace = ranked.lastOrNull()
     val totalPoints = remember(players) { players.sumOf { it.score } }
 
-    val reportText = remember(ranked, freshCardCount, totalPoints) {
+    var selectedAwards by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+
+    val reportText = remember(ranked, freshCardCount, totalPoints, selectedAwards, groupName) {
         buildString {
-            appendLine("🫖 کارنامه‌ی شب‌نشینی «پاتوق»")
+            appendLine("🫖 کارنامه‌ی شب‌نشینی «پاتوق ۲» — $groupName")
             appendLine("مجموع امتیازهای جمع: ${totalPoints.toFa()}")
             appendLine("────────────────")
             ranked.forEachIndexed { idx, p ->
@@ -104,6 +111,16 @@ fun NightReportScreen(
                 appendLine()
                 appendLine("👑 قهرمان امشب: ${champion.name}!")
             }
+            if (selectedAwards.isNotEmpty()) {
+                appendLine()
+                appendLine("✨ جایزه‌های چالش‌های شبانه:")
+                selectedAwards.forEach { (challengeTitle, winnerId) ->
+                    val winner = players.firstOrNull { it.id == winnerId }
+                    if (winner != null) {
+                        appendLine("• $challengeTitle: ${winner.avatar} ${winner.name}")
+                    }
+                }
+            }
             if (freshCardCount > 0) {
                 appendLine("✨ کارت‌های تازه‌ی Gemini ساخته‌شده: ${freshCardCount.toFa()}")
             }
@@ -115,7 +132,7 @@ fun NightReportScreen(
                 }
             }
             appendLine()
-            appendLine("شب‌نشینیِ توی گوشی — پاتوق")
+            appendLine("شب‌نشینیِ توی گوشی — پاتوق ۲")
         }.trim()
     }
 
@@ -278,6 +295,29 @@ fun NightReportScreen(
                         }
                     }
                 }
+            }
+
+            // Visual Score Distribution Bars
+            if (totalPoints > 0) {
+                item {
+                    ScoreDistributionChart(players = ranked)
+                }
+            }
+
+            // Nightly Challenges Selector
+            item {
+                NightlyChallengesCard(
+                    players = players,
+                    selectedAwards = selectedAwards,
+                    onSelectAward = { challengeTitle, playerId ->
+                        sound.playTick()
+                        selectedAwards = if (selectedAwards[challengeTitle] == playerId) {
+                            selectedAwards - challengeTitle
+                        } else {
+                            selectedAwards + (challengeTitle to playerId)
+                        }
+                    },
+                )
             }
 
             // Ranked list

@@ -31,6 +31,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material3.AlertDialog
@@ -61,8 +62,10 @@ import androidx.compose.ui.unit.sp
 import com.example.core.getFunRankTitle
 import com.example.core.toFa
 import com.example.data.AVAILABLE_AVATARS
+import com.example.core.GroupInvitePayload
 import com.example.data.Player
 import com.example.data.SavedGroup
+import com.example.ui.components.GroupInviteDialog
 import com.example.ui.components.PatooghTopBar
 import com.example.ui.theme.AppThemeMode
 import com.example.ui.theme.PatooghColors
@@ -80,6 +83,7 @@ fun PlayersScreen(
     onToggleSound: () -> Unit,
     onSwitchGroup: (String) -> Unit,
     onCreateGroup: (name: String, copyCurrentNames: Boolean) -> Unit,
+    onImportGroup: (name: String, players: List<Player>) -> Boolean,
     onRenameActiveGroup: (String) -> Unit,
     onDeleteGroup: (String) -> Unit,
     onAddPlayer: (String, String) -> Unit,
@@ -103,6 +107,7 @@ fun PlayersScreen(
     var showRenameGroupDialog by remember { mutableStateOf(false) }
     var renameGroupDraft by remember { mutableStateOf("") }
     var showDeleteGroupDialog by remember { mutableStateOf(false) }
+    var showInviteDialog by remember { mutableStateOf(false) }
 
     val activeGroup = remember(groups, activeGroupId) {
         groups.firstOrNull { it.id == activeGroupId } ?: groups.firstOrNull()
@@ -159,6 +164,16 @@ fun PlayersScreen(
                                 )
                             }
                             Row(verticalAlignment = Alignment.CenterVertically) {
+                                IconButton(
+                                    onClick = { showInviteDialog = true },
+                                    modifier = Modifier.testTag("open_group_invite_button"),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.QrCode2,
+                                        contentDescription = "اشتراک و کد دعوت جمع",
+                                        tint = palette.secondaryLight,
+                                    )
+                                }
                                 IconButton(
                                     onClick = {
                                         renameGroupDraft = activeGroup?.name.orEmpty()
@@ -693,6 +708,16 @@ fun PlayersScreen(
                     Text("انصراف", color = palette.textPrimary)
                 }
             },
+        )
+    }
+
+    if (showInviteDialog && activeGroup != null) {
+        GroupInviteDialog(
+            activeGroup = activeGroup,
+            onImportGroup = { payload: GroupInvitePayload ->
+                onImportGroup(payload.name, payload.players)
+            },
+            onDismiss = { showInviteDialog = false },
         )
     }
 }

@@ -82,7 +82,7 @@ class SoundEngine(context: Context) {
 
     /** Boiling Persian samovar / kettle whistle with rising pitch and gentle steam hiss. */
     fun playKettleWhistle() {
-        vibrateStrong()
+        vibrateBuzzPattern()
         val sr = 22050
         val dur = 1.15
         val count = (sr * dur).toInt()
@@ -126,7 +126,7 @@ class SoundEngine(context: Context) {
 
     /** Playful celebratory crowd applause synthesized via staggered filtered noise bursts. */
     fun playApplause() {
-        vibrateMedium()
+        vibrateWinPattern()
         val sr = 22050
         val dur = 1.05
         val count = (sr * dur).toInt()
@@ -166,7 +166,7 @@ class SoundEngine(context: Context) {
 
     /** Friendly playful buzz when time runs out or invalid claim. */
     fun playBuzz() {
-        vibrateStrong()
+        vibrateBuzzPattern()
         val sr = 22050
         val dur = 0.34
         val count = (sr * dur).toInt()
@@ -183,7 +183,7 @@ class SoundEngine(context: Context) {
 
     /** Warm celebratory Persian-inspired ascending chime triad. */
     fun playWin() {
-        vibrateMedium()
+        vibrateWinPattern()
         val sr = 22050
         val notes = doubleArrayOf(523.25, 659.25, 783.99, 1046.5)
         val noteLen = 0.13
@@ -208,6 +208,20 @@ class SoundEngine(context: Context) {
     fun vibrateMedium() = vibrate(55L, 160)
     fun vibrateStrong() = vibrate(140L, 255)
 
+    /** Celebratory short-short-long waveform for victories and applause. */
+    fun vibrateWinPattern() = vibrateWaveform(
+        timings = longArrayOf(0L, 45L, 55L, 45L, 65L, 110L),
+        amplitudes = intArrayOf(0, 140, 0, 180, 0, 230),
+        fallbackMs = 95L,
+    )
+
+    /** Crisp double-tap warning buzz for timeout or invalid actions. */
+    fun vibrateBuzzPattern() = vibrateWaveform(
+        timings = longArrayOf(0L, 90L, 70L, 130L),
+        amplitudes = intArrayOf(0, 220, 0, 255),
+        fallbackMs = 160L,
+    )
+
     private fun vibrate(ms: Long, amplitude: Int) {
         if (!vibrationEnabled) return
         try {
@@ -217,6 +231,20 @@ class SoundEngine(context: Context) {
             } else {
                 @Suppress("DEPRECATION")
                 v.vibrate(ms)
+            }
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun vibrateWaveform(timings: LongArray, amplitudes: IntArray, fallbackMs: Long) {
+        if (!vibrationEnabled) return
+        try {
+            val v = vibrator ?: return
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                v.vibrate(VibrationEffect.createWaveform(timings, amplitudes, -1))
+            } else {
+                @Suppress("DEPRECATION")
+                v.vibrate(fallbackMs)
             }
         } catch (_: Exception) {
         }

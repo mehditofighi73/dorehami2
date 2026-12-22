@@ -320,6 +320,45 @@ class PatooghViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    fun importGroupFromInvite(name: String, players: List<Player>): Boolean {
+        val trimmed = name.trim().take(22)
+        if (trimmed.isEmpty() || players.size < 2) return false
+        var imported = false
+        _uiState.update { state ->
+            if (state.groups.size >= MAX_SAVED_GROUPS) {
+                return@update state.copy(naqqalLine = "حداکثر ۲۰ جمع قابل ذخیره است؛ برای وارد کردن جمع تازه یکی را حذف کنید.")
+            }
+            val normalizedPlayers = players.take(12).map { p ->
+                p.copy(
+                    id = UUID.randomUUID().toString(),
+                    name = p.name.trim().take(18),
+                    score = p.score.coerceAtLeast(0),
+                )
+            }
+            val newGroup = SavedGroup(
+                id = UUID.randomUUID().toString(),
+                name = trimmed,
+                players = normalizedPlayers,
+                matchHistory = emptyList(),
+            )
+            val updatedGroups = (state.groups + newGroup).take(MAX_SAVED_GROUPS)
+            storage.saveSavedGroups(updatedGroups)
+            storage.saveActiveGroupId(newGroup.id)
+            storage.savePlayers(normalizedPlayers)
+            storage.saveMatchHistory(emptyList())
+            sound.playWin()
+            imported = true
+            state.copy(
+                groups = updatedGroups,
+                activeGroupId = newGroup.id,
+                players = normalizedPlayers,
+                matchHistory = emptyList(),
+                naqqalLine = "جمع «$trimmed» از کد دعوت وارد شد!",
+            )
+        }
+        return imported
+    }
+
     fun renameActiveGroup(newName: String) {
         val trimmed = newName.trim()
         if (trimmed.isEmpty()) return

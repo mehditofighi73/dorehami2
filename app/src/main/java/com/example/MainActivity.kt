@@ -140,6 +140,7 @@ private fun PatooghApp(vm: PatooghViewModel) {
                             onToggleSound = vm::toggleSound,
                             onSwitchGroup = vm::switchGroup,
                             onCreateGroup = vm::createGroup,
+                            onImportGroup = vm::importGroupFromInvite,
                             onRenameActiveGroup = vm::renameActiveGroup,
                             onDeleteGroup = vm::deleteGroup,
                             onAddPlayer = vm::addPlayer,

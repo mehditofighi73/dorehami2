@@ -102,7 +102,7 @@ object ReportCardImageHelper {
             color = primary
             textAlign = Paint.Align.CENTER
         }
-        canvas.drawText("کارنامه‌ی شب‌نشینی پاتوق", CARD_WIDTH / 2f, 152f, titlePaint)
+        canvas.drawText("کارنامه‌ی شب‌نشینی پاتوق ۲", CARD_WIDTH / 2f, 152f, titlePaint)
 
         val subtitlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             typeface = bodyFont
@@ -212,8 +212,8 @@ object ReportCardImageHelper {
         canvas.drawText("رده‌بندی نهایی جمع:", CARD_WIDTH - 96f, 720f, sectionPaint)
 
         var rowTop = 746f
-        val rowHeight = 64f
-        val rowGap = 10f
+        val rowHeight = 76f
+        val rowGap = 14f
         ranked.take(6).forEachIndexed { idx, player ->
             val rowRect = RectF(92f, rowTop, CARD_WIDTH - 92f, rowTop + rowHeight)
             val rowFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -237,29 +237,29 @@ object ReportCardImageHelper {
             }
             val namePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 typeface = bodyFont
-                textSize = 28f
+                textSize = 32f
                 color = textPrimary
                 textAlign = Paint.Align.RIGHT
             }
             canvas.drawText(
                 "$medal  ${player.avatar} ${player.name}",
                 rowRect.right - 28f,
-                rowRect.centerY() + 10f,
+                rowRect.centerY() + 11f,
                 namePaint,
             )
 
             val rankTitle = getFunRankTitle(player.score, isTopScorer = idx == 0 && player.score > 0, rankIndex = idx)
             val titleSmall = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 typeface = bodyFont
-                textSize = 19f
+                textSize = 23f
                 color = secondaryLight
                 textAlign = Paint.Align.CENTER
             }
-            canvas.drawText(rankTitle, rowRect.centerX() - 40f, rowRect.centerY() + 7f, titleSmall)
+            canvas.drawText(rankTitle, rowRect.centerX() - 40f, rowRect.centerY() + 8f, titleSmall)
 
             val scorePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 typeface = displayFont
-                textSize = 32f
+                textSize = 38f
                 color = primary
                 textAlign = Paint.Align.LEFT
             }
@@ -275,7 +275,7 @@ object ReportCardImageHelper {
             color = textSecondary
             textAlign = Paint.Align.CENTER
         }
-        canvas.drawText("پاتوق • شب‌نشینیِ توی گوشی 🫖", CARD_WIDTH / 2f, CARD_HEIGHT - 86f, footerPaint)
+        canvas.drawText("پاتوق ۲ • شب‌نشینیِ توی گوشی 🫖", CARD_WIDTH / 2f, CARD_HEIGHT - 86f, footerPaint)
 
         return bitmap
     }
@@ -297,32 +297,24 @@ object ReportCardImageHelper {
                 freshCardCount = freshCardCount,
                 palette = palette,
             )
-            try {
-                val dir = File(context.cacheDir, "shared_reports").apply { mkdirs() }
-                val file = File(dir, "patoogh_report_${System.currentTimeMillis()}_${System.nanoTime()}.png")
-                val compressed = FileOutputStream(file).use { fos ->
-                    bitmap.compress(Bitmap.CompressFormat.PNG, 100, fos)
-                }
-                if (!compressed || !file.isFile || file.length() == 0L) {
-                    file.delete()
-                    return false
-                }
-                val uri: Uri = FileProvider.getUriForFile(
-                    context,
-                    "${context.packageName}.fileprovider",
-                    file,
-                )
-                val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                    type = "image/png"
-                    putExtra(Intent.EXTRA_STREAM, uri)
-                    putExtra(Intent.EXTRA_TEXT, "کارنامه‌ی شب‌نشینی «$groupName» در پاتوق 🫖")
-                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                }
-                context.startActivity(Intent.createChooser(shareIntent, "اشتراک تصویر کارنامه‌ی پاتوق"))
-                true
-            } finally {
-                bitmap.recycle()
+            val dir = File(context.cacheDir, "shared_reports").apply { mkdirs() }
+            val file = File(dir, "patoogh_report.png")
+            FileOutputStream(file).use { fos ->
+                bitmap.compress(Bitmap.CompressFormat.PNG, 95, fos)
             }
+            val uri: Uri = FileProvider.getUriForFile(
+                context,
+                "${context.packageName}.fileprovider",
+                file,
+            )
+            val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                type = "image/png"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                putExtra(Intent.EXTRA_TEXT, "کارنامه‌ی شب‌نشینی «$groupName» در پاتوق ۲ 🫖")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            context.startActivity(Intent.createChooser(shareIntent, "اشتراک تصویر کارنامه‌ی پاتوق ۲"))
+            true
         } catch (_: Exception) {
             false
         }
