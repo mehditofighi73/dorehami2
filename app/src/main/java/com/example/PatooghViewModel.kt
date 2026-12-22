@@ -73,6 +73,8 @@ data class PatooghUiState(
     val customPack: CustomCardPack = CustomCardPack(),
 )
 
+private const val MAX_SAVED_GROUPS = 20
+
 class PatooghViewModel(application: Application) : AndroidViewModel(application) {
     private val storage = LocalStorage(application)
     val sound = SoundEngine(application)
@@ -247,8 +249,11 @@ class PatooghViewModel(application: Application) : AndroidViewModel(application)
     fun createGroup(name: String, copyCurrentNames: Boolean = false) {
         val trimmed = name.trim()
         if (trimmed.isEmpty()) return
-        sound.playWin()
         _uiState.update { state ->
+            if (state.groups.size >= MAX_SAVED_GROUPS) {
+                return@update state.copy(naqqalLine = "حداکثر ۲۰ جمع قابل ذخیره است؛ برای ساخت جمع تازه یکی را حذف کنید.")
+            }
+            sound.playWin()
             val newPlayers = if (copyCurrentNames && state.players.isNotEmpty()) {
                 state.players.map { it.copy(id = UUID.randomUUID().toString(), score = 0) }
             } else {
@@ -265,7 +270,7 @@ class PatooghViewModel(application: Application) : AndroidViewModel(application)
                 players = newPlayers,
                 matchHistory = emptyList(),
             )
-            val updatedGroups = (state.groups + newGroup).take(20)
+            val updatedGroups = (state.groups + newGroup).take(MAX_SAVED_GROUPS)
             storage.saveSavedGroups(updatedGroups)
             storage.saveActiveGroupId(newGroup.id)
             storage.savePlayers(newPlayers)

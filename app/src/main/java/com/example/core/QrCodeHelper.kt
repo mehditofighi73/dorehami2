@@ -22,6 +22,7 @@ import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
 
 private const val PACK_PREFIX = "PATOOGH1:"
+private const val MAX_PACK_CODE_LENGTH = 100_000
 
 data class CustomCardPack(
     val shahnamehPrompts: List<String> = emptyList(),
@@ -70,6 +71,7 @@ object QrCodeHelper {
     }
 
     fun decodePackFromCode(raw: String): CustomCardPack? {
+        if (raw.length > MAX_PACK_CODE_LENGTH) return null
         val trimmed = raw.trim()
         if (!trimmed.startsWith(PACK_PREFIX)) return null
         return try {

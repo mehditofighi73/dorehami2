@@ -110,7 +110,7 @@ fun HomeScreen(
 
     Column(modifier = modifier.fillMaxSize()) {
         PatooghTopBar(
-            title = if (themeMode == AppThemeMode.YALDA) "پاتوقِ شب یلدا 🍉" else "پاتوق شبانه 🫖",
+            title = if (themeMode == AppThemeMode.YALDA) "پاتوق ۲ • شب یلدا 🍉" else "پاتوق ۲ • شبانه 🫖",
             themeMode = themeMode,
             soundEnabled = soundEnabled,
             onBack = null,
@@ -136,7 +136,7 @@ fun HomeScreen(
                         modifier = Modifier.size(168.dp),
                     )
                     Text(
-                        text = "پاتوق",
+                        text = "پاتوق ۲",
                         style = MaterialTheme.typography.displayLarge.copy(fontSize = 46.sp),
                         color = palette.primary,
                     )
