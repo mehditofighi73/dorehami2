@@ -19,9 +19,10 @@ android {
     versionCode = 1
     versionName = "1.0"
 
-    val recaptchaOverride = (System.getenv("RECAPTCHA_SITE_KEY")
-      ?: (project.findProperty("RECAPTCHA_SITE_KEY") as? String))
-      ?.trim()
+    val recaptchaOverride = (
+      System.getenv("RECAPTCHA_SITE_KEY")?.trim()?.takeIf { it.isNotEmpty() }
+        ?: (project.findProperty("RECAPTCHA_SITE_KEY") as? String)?.trim()?.takeIf { it.isNotEmpty() }
+      )
       .orEmpty()
       .replace("\\", "\\\\")
       .replace("\"", "\\\"")

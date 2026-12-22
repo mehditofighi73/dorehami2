@@ -16,6 +16,10 @@ private const val DEBUG_STORE_PREFIX = "com.google.firebase.appcheck.debug.store
 private const val DEBUG_SECRET_KEY = "com.google.firebase.appcheck.debug.DEBUG_SECRET"
 private const val RECAPTCHA_SITE_KEY_RES = "recaptcha_site_key"
 
+@Volatile
+var appCheckSourceLabel: String = "مقداردهی‌نشده"
+    private set
+
 fun configureAppCheck(context: Context, intent: Intent?) {
     try {
         if (FirebaseApp.getApps(context).isEmpty()) {
@@ -42,6 +46,7 @@ fun configureAppCheck(context: Context, intent: Intent?) {
             FirebaseAppCheck.getInstance().installAppCheckProviderFactory(
                 DebugAppCheckProviderFactory.getInstance()
             )
+            appCheckSourceLabel = "Debug"
             Log.d(TAG, "DebugAppCheckProviderFactory installed.")
         } else {
             val envSiteKey = BuildConfig.RECAPTCHA_SITE_KEY.trim()
@@ -49,6 +54,7 @@ fun configureAppCheck(context: Context, intent: Intent?) {
                 FirebaseAppCheck.getInstance().installAppCheckProviderFactory(
                     RecaptchaAppCheckProviderFactory.getInstance(envSiteKey)
                 )
+                appCheckSourceLabel = "BuildConfig.RECAPTCHA_SITE_KEY (...${envSiteKey.takeLast(6)})"
                 Log.d(TAG, "RecaptchaAppCheckProviderFactory installed from BuildConfig.RECAPTCHA_SITE_KEY.")
             } else {
                 val resId = context.resources.getIdentifier(
@@ -62,16 +68,20 @@ fun configureAppCheck(context: Context, intent: Intent?) {
                         FirebaseAppCheck.getInstance().installAppCheckProviderFactory(
                             RecaptchaAppCheckProviderFactory.getInstance(siteKey)
                         )
+                        appCheckSourceLabel = "firebase_applet_config.xml (...${siteKey.takeLast(6)})"
                         Log.d(TAG, "RecaptchaAppCheckProviderFactory installed from recaptcha_site_key resource.")
                     } else {
+                        appCheckSourceLabel = "کلید خالی است"
                         Log.e(TAG, "recaptcha_site_key resource string is blank.")
                     }
                 } else {
+                    appCheckSourceLabel = "منبع recaptcha_site_key پیدا نشد"
                     Log.e(TAG, "recaptcha_site_key string resource not found in package.")
                 }
             }
         }
     } catch (e: Exception) {
+        appCheckSourceLabel = "خطای راه‌اندازی: ${e::class.simpleName}"
         Log.e(TAG, "Failed to initialize Firebase App Check", e)
     }
 }

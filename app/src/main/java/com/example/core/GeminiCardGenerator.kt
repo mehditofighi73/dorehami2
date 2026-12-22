@@ -88,9 +88,9 @@ class GeminiCardGenerator {
             e is JSONException ->
                 "پاسخ دریافتی قالب JSON معتبر نداشت؛ دوباره تلاش کنید."
             "app check" in raw || "403" in raw || "attestation" in raw || "recaptcha" in raw ->
-                "خطای App Check (۴۰۳): کلید reCAPTCHA Android با این نسخه هم‌خوان نیست."
+                "خطای App Check (۴۰۳) [منبع کلید: $appCheckSourceLabel]."
             "401" in raw || "unauthenticated" in raw ->
-                "خطای احراز هویت (۴۰۱): پیکربندی Firebase یا App Check را بررسی کنید."
+                "خطای احراز هویت (۴۰۱) [منبع کلید: $appCheckSourceLabel]."
             "429" in raw || e is QuotaExceededException || "quota" in raw ->
                 "محدودیت سهمیه (۴۲۹)؛ کمی بعد دوباره امتحان کنید."
             "503" in raw || "504" in raw || "overloaded" in raw || "unavailable" in raw ->
