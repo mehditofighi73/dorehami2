@@ -325,7 +325,7 @@ fun PlayersScreen(
                         ) {
                             Icon(Icons.Rounded.Add, contentDescription = null)
                             Spacer(Modifier.width(6.dp))
-                            Text("ثبت در پاتوق", style = MaterialTheme.typography.titleMedium)
+                            Text("ثبت در پاتوق ۲", style = MaterialTheme.typography.titleMedium)
                         }
                     }
                 }
