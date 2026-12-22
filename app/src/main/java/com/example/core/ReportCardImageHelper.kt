@@ -288,6 +288,7 @@ object ReportCardImageHelper {
         freshCardCount: Int,
         palette: PatooghPalette,
     ): Boolean {
+        var reportFile: File? = null
         return try {
             val bitmap = renderReportBitmap(
                 context = context,
@@ -297,25 +298,35 @@ object ReportCardImageHelper {
                 freshCardCount = freshCardCount,
                 palette = palette,
             )
-            val dir = File(context.cacheDir, "shared_reports").apply { mkdirs() }
-            val file = File(dir, "patoogh_report.png")
-            FileOutputStream(file).use { fos ->
-                bitmap.compress(Bitmap.CompressFormat.PNG, 95, fos)
+            try {
+                val dir = File(context.cacheDir, "shared_reports").apply { mkdirs() }
+                val file = File(dir, "patoogh_report_${System.currentTimeMillis()}_${System.nanoTime()}.png")
+                reportFile = file
+                val compressed = FileOutputStream(file).use { fos ->
+                    bitmap.compress(Bitmap.CompressFormat.PNG, 100, fos)
+                }
+                if (!compressed || !file.isFile || file.length() == 0L) {
+                    file.delete()
+                    return false
+                }
+                val uri: Uri = FileProvider.getUriForFile(
+                    context,
+                    "${context.packageName}.fileprovider",
+                    file,
+                )
+                val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                    type = "image/png"
+                    putExtra(Intent.EXTRA_STREAM, uri)
+                    putExtra(Intent.EXTRA_TEXT, "کارنامه‌ی شب‌نشینی «$groupName» در پاتوق ۲ 🫖")
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                context.startActivity(Intent.createChooser(shareIntent, "اشتراک تصویر کارنامه‌ی پاتوق ۲"))
+                true
+            } finally {
+                bitmap.recycle()
             }
-            val uri: Uri = FileProvider.getUriForFile(
-                context,
-                "${context.packageName}.fileprovider",
-                file,
-            )
-            val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                type = "image/png"
-                putExtra(Intent.EXTRA_STREAM, uri)
-                putExtra(Intent.EXTRA_TEXT, "کارنامه‌ی شب‌نشینی «$groupName» در پاتوق ۲ 🫖")
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            }
-            context.startActivity(Intent.createChooser(shareIntent, "اشتراک تصویر کارنامه‌ی پاتوق ۲"))
-            true
         } catch (_: Exception) {
+            reportFile?.delete()
             false
         }
     }
