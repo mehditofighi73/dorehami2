@@ -97,6 +97,14 @@ class PatooghLogicTest {
         val withoutScores = GroupInviteHelper.decodeInvite(GroupInviteHelper.encodeInvite(group, includeScores = false))
         assertNotNull(withoutScores)
         assertEquals(listOf(0, 0, 0), withoutScores!!.players.map { it.score })
+
+        val invalidAvatarGroup = group.copy(
+            players = group.players.mapIndexed { index, player ->
+                if (index == 0) player.copy(avatar = "not-an-avatar") else player
+            },
+        )
+        val sanitized = GroupInviteHelper.decodeInvite(GroupInviteHelper.encodeInvite(invalidAvatarGroup))
+        assertEquals("🧿", sanitized!!.players.first().avatar)
     }
 
     @Test
@@ -196,5 +204,14 @@ class PatooghLogicTest {
         )
         assertFalse(rejected)
         assertEquals(20, vm.uiState.value.groups.size)
+
+        val beforeInvalidImport = vm.uiState.value.groups.size
+        assertFalse(
+            vm.importGroupFromInvite(
+                "جمع نامعتبر",
+                listOf(Player("blank", "   ", "bad", 10), Player("valid", "معتبر", "bad", 10)),
+            ),
+        )
+        assertEquals(beforeInvalidImport, vm.uiState.value.groups.size)
     }
 }
