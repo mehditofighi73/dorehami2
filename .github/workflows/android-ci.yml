@@ -1,4 +1,4 @@
-name: Android CI and Release
+name: Android CI - Test Builds
 
 on:
   push:
