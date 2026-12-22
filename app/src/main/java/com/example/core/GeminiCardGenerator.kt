@@ -22,6 +22,8 @@ import org.json.JSONException
 import org.json.JSONObject
 
 private const val TAG = "GeminiCardGen"
+private const val PRIMARY_MODEL = "gemini-4-hydrogen"
+private const val FALLBACK_MODEL = "gemini-3.5-flash-lite"
 private const val PRIMARY_TIMEOUT_MS = 25_000L
 private const val FALLBACK_TIMEOUT_MS = 35_000L
 
@@ -144,10 +146,10 @@ class GeminiCardGenerator {
     }
 
     private val primaryTaarof by lazy {
-        Firebase.ai.generativeModel("gemini-4-hydrogen", generationConfig = taarofConfig(ThinkingLevel.LOW))
+        Firebase.ai.generativeModel(PRIMARY_MODEL, generationConfig = taarofConfig(ThinkingLevel.LOW))
     }
     private val fallbackTaarof by lazy {
-        Firebase.ai.generativeModel("gemini-3.5-flash-lite", generationConfig = taarofConfig(ThinkingLevel.MINIMAL))
+        Firebase.ai.generativeModel(FALLBACK_MODEL, generationConfig = taarofConfig(ThinkingLevel.MINIMAL))
     }
 
     private val proverbSchema = Schema.obj(
@@ -164,10 +166,10 @@ class GeminiCardGenerator {
     }
 
     private val primaryProverb by lazy {
-        Firebase.ai.generativeModel("gemini-4-hydrogen", generationConfig = proverbConfig(ThinkingLevel.LOW))
+        Firebase.ai.generativeModel(PRIMARY_MODEL, generationConfig = proverbConfig(ThinkingLevel.LOW))
     }
     private val fallbackProverb by lazy {
-        Firebase.ai.generativeModel("gemini-3.5-flash-lite", generationConfig = proverbConfig(ThinkingLevel.MINIMAL))
+        Firebase.ai.generativeModel(FALLBACK_MODEL, generationConfig = proverbConfig(ThinkingLevel.MINIMAL))
     }
 
     private val locationSchema = Schema.obj(
@@ -188,10 +190,10 @@ class GeminiCardGenerator {
     }
 
     private val primaryLocation by lazy {
-        Firebase.ai.generativeModel("gemini-4-hydrogen", generationConfig = locationConfig(ThinkingLevel.LOW))
+        Firebase.ai.generativeModel(PRIMARY_MODEL, generationConfig = locationConfig(ThinkingLevel.LOW))
     }
     private val fallbackLocation by lazy {
-        Firebase.ai.generativeModel("gemini-3.5-flash-lite", generationConfig = locationConfig(ThinkingLevel.MINIMAL))
+        Firebase.ai.generativeModel(FALLBACK_MODEL, generationConfig = locationConfig(ThinkingLevel.MINIMAL))
     }
 
     suspend fun generateTaarofScenario(): AiCardResult<GeneratedTaarofCard> {
@@ -312,10 +314,10 @@ class GeminiCardGenerator {
     }
 
     private val primaryHafez by lazy {
-        Firebase.ai.generativeModel("gemini-4-hydrogen", generationConfig = hafezConfig(ThinkingLevel.LOW))
+        Firebase.ai.generativeModel(PRIMARY_MODEL, generationConfig = hafezConfig(ThinkingLevel.LOW))
     }
     private val fallbackHafez by lazy {
-        Firebase.ai.generativeModel("gemini-3.5-flash-lite", generationConfig = hafezConfig(ThinkingLevel.MINIMAL))
+        Firebase.ai.generativeModel(FALLBACK_MODEL, generationConfig = hafezConfig(ThinkingLevel.MINIMAL))
     }
 
     private val crazyCatsSchema = Schema.obj(
@@ -335,10 +337,10 @@ class GeminiCardGenerator {
     }
 
     private val primaryCrazyCats by lazy {
-        Firebase.ai.generativeModel("gemini-4-hydrogen", generationConfig = crazyCatsConfig(ThinkingLevel.LOW))
+        Firebase.ai.generativeModel(PRIMARY_MODEL, generationConfig = crazyCatsConfig(ThinkingLevel.LOW))
     }
     private val fallbackCrazyCats by lazy {
-        Firebase.ai.generativeModel("gemini-3.5-flash-lite", generationConfig = crazyCatsConfig(ThinkingLevel.MINIMAL))
+        Firebase.ai.generativeModel(FALLBACK_MODEL, generationConfig = crazyCatsConfig(ThinkingLevel.MINIMAL))
     }
 
     suspend fun generateHafezInterpretation(firstLine: String, secondLine: String): AiCardResult<String> {
@@ -424,10 +426,10 @@ class GeminiCardGenerator {
     }
 
     private val primaryHaftSang by lazy {
-        Firebase.ai.generativeModel("gemini-4-hydrogen", generationConfig = haftSangConfig(ThinkingLevel.LOW))
+        Firebase.ai.generativeModel(PRIMARY_MODEL, generationConfig = haftSangConfig(ThinkingLevel.LOW))
     }
     private val fallbackHaftSang by lazy {
-        Firebase.ai.generativeModel("gemini-3.5-flash-lite", generationConfig = haftSangConfig(ThinkingLevel.MINIMAL))
+        Firebase.ai.generativeModel(FALLBACK_MODEL, generationConfig = haftSangConfig(ThinkingLevel.MINIMAL))
     }
 
     suspend fun generateHaftSangCard(): AiCardResult<GeneratedHaftSangCard> {
@@ -485,10 +487,10 @@ class GeminiCardGenerator {
     }
 
     private val primaryTwentyQ by lazy {
-        Firebase.ai.generativeModel("gemini-4-hydrogen", generationConfig = twentyQConfig(ThinkingLevel.LOW))
+        Firebase.ai.generativeModel(PRIMARY_MODEL, generationConfig = twentyQConfig(ThinkingLevel.LOW))
     }
     private val fallbackTwentyQ by lazy {
-        Firebase.ai.generativeModel("gemini-3.5-flash-lite", generationConfig = twentyQConfig(ThinkingLevel.MINIMAL))
+        Firebase.ai.generativeModel(FALLBACK_MODEL, generationConfig = twentyQConfig(ThinkingLevel.MINIMAL))
     }
 
     suspend fun generateTwentyQItem(): AiCardResult<GeneratedTwentyQCard> {

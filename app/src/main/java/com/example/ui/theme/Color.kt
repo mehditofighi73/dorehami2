@@ -95,3 +95,45 @@ val YaldaPalette = PatooghPalette(
     steamColor = Color(0xFFFECDD3),
     isYalda = true,
 )
+
+// --- Nowruz (Persian Spring Turquoise & Blossom Gold) Palette ---
+val NowruzPalette = PatooghPalette(
+    background = Color(0xFF062328),
+    backgroundDeep = Color(0xFF04191D),
+    surface = Color(0xFF0C383F),
+    surfaceElevated = Color(0xFF134D56),
+    primary = Color(0xFF2DD4BF),
+    primaryLight = Color(0xFF99F6E4),
+    secondary = Color(0xFFFBBF24),
+    secondaryLight = Color(0xFFFDE68A),
+    danger = Color(0xFFFB7185),
+    dangerLight = Color(0xFFFDA4AF),
+    success = Color(0xFF4ADE80),
+    textPrimary = Color(0xFFF0FDFA),
+    textSecondary = Color(0xFF99E2DC),
+    borderAccent = Color(0xFF14B8A6),
+    patternTint = Color(0xFF155E63),
+    steamColor = Color(0xFFFDE68A),
+    isYalda = false,
+)
+
+// --- Sadeh (Fire Festival Amber & Emerald) Palette ---
+val SadehPalette = PatooghPalette(
+    background = Color(0xFF131B12),
+    backgroundDeep = Color(0xFF0C120B),
+    surface = Color(0xFF1E2B1C),
+    surfaceElevated = Color(0xFF2A3B27),
+    primary = Color(0xFFFB923C),
+    primaryLight = Color(0xFFFED7AA),
+    secondary = Color(0xFF34D399),
+    secondaryLight = Color(0xFFA7F3D0),
+    danger = Color(0xFFEF4444),
+    dangerLight = Color(0xFFFCA5A5),
+    success = Color(0xFF4ADE80),
+    textPrimary = Color(0xFFFFFBEB),
+    textSecondary = Color(0xFFC5D5BE),
+    borderAccent = Color(0xFFF59E0B),
+    patternTint = Color(0xFF334A2D),
+    steamColor = Color(0xFFFED7AA),
+    isYalda = false,
+)

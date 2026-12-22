@@ -57,6 +57,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.example.core.AccurateCountdownEffect
 import com.example.core.SoundEngine
 import com.example.core.toFa
 import com.example.data.GameId
@@ -90,26 +92,26 @@ fun GolYaPoochGame(
     val palette = PatooghColors.current
     val accent = GameId.GOL_YA_POOCH.accentColor
 
-    var phase by remember { mutableStateOf(GolPhase.SETUP) }
+    var phase by rememberSaveable { mutableStateOf(GolPhase.SETUP) }
     var team1Members by remember {
         mutableStateOf(players.filterIndexed { i, _ -> i % 2 == 0 }.map { it.id })
     }
     var team2Members by remember {
         mutableStateOf(players.filterIndexed { i, _ -> i % 2 == 1 }.map { it.id })
     }
-    var targetScore by remember { mutableIntStateOf(9) }
-    var team1Score by remember { mutableIntStateOf(0) }
-    var team2Score by remember { mutableIntStateOf(0) }
-    var hostTeam by remember { mutableIntStateOf(1) } // 1 or 2
-    var isShahGol by remember { mutableStateOf(false) }
-    var secretHandIndex by remember { mutableIntStateOf(0) }
+    var targetScore by rememberSaveable { mutableIntStateOf(9) }
+    var team1Score by rememberSaveable { mutableIntStateOf(0) }
+    var team2Score by rememberSaveable { mutableIntStateOf(0) }
+    var hostTeam by rememberSaveable { mutableIntStateOf(1) } // 1 or 2
+    var isShahGol by rememberSaveable { mutableStateOf(false) }
+    var secretHandIndex by rememberSaveable { mutableIntStateOf(0) }
     var revealedEmpty by remember { mutableStateOf<Set<Int>>(emptySet()) }
-    var guessAction by remember { mutableStateOf(GuessAction.EMPTY_CALL) }
-    var secondsLeft by remember { mutableIntStateOf(45) }
-    var isPaused by remember { mutableStateOf(false) }
-    var roundMessage by remember { mutableStateOf("") }
-    var lastRoundHostWon by remember { mutableStateOf(false) }
-    var savedToLeaderboard by remember { mutableStateOf(false) }
+    var guessAction by rememberSaveable { mutableStateOf(GuessAction.EMPTY_CALL) }
+    var secondsLeft by rememberSaveable { mutableIntStateOf(45) }
+    var isPaused by rememberSaveable { mutableStateOf(false) }
+    var roundMessage by rememberSaveable { mutableStateOf("") }
+    var lastRoundHostWon by rememberSaveable { mutableStateOf(false) }
+    var savedToLeaderboard by rememberSaveable { mutableStateOf(false) }
 
     val hostIds = if (hostTeam == 1) team1Members else team2Members
     val hostTeamName = if (hostTeam == 1) "تیم فیروزه" else "تیم زعفران"
@@ -121,22 +123,21 @@ fun GolYaPoochGame(
     val totalHands = (hostPlayers.size * 2).coerceIn(4, 12)
     val roundValue = if (isShahGol) 2 else 1
 
-    // Timer during BLUFF phase
-    LaunchedEffect(phase, secondsLeft, isPaused) {
-        if (phase == GolPhase.BLUFF && !isPaused && secondsLeft > 0) {
-            delay(1000L)
-            secondsLeft--
-            if (secondsLeft == 0) {
-                sound.playKettleWhistle()
-                if (hostTeam == 1) team1Score += roundValue else team2Score += roundValue
-                lastRoundHostWon = true
-                roundMessage = "وقت تمام شد! $hostTeamName با بلوفِ عالی +${roundValue.toFa()} امتیاز گرفت."
-                phase = GolPhase.ROUND_END
-            } else if (secondsLeft <= 5) {
-                sound.playTick()
-            }
-        }
-    }
+    // Accurate elapsedRealtime timer during BLUFF phase
+    AccurateCountdownEffect(
+        running = phase == GolPhase.BLUFF && !isPaused && secondsLeft > 0,
+        secondsLeft = secondsLeft,
+        onSecondsChanged = { secondsLeft = it },
+        onTickWarning = { sound.playTick() },
+        onFinished = {
+            sound.playKettleWhistle()
+            if (hostTeam == 1) team1Score += roundValue else team2Score += roundValue
+            lastRoundHostWon = true
+            roundMessage = "وقت تمام شد! $hostTeamName با بلوفِ عالی +${roundValue.toFa()} امتیاز گرفت."
+            phase = GolPhase.ROUND_END
+        },
+        resetKey = phase,
+    )
 
     fun handLabel(index: Int): String {
         val owner = hostPlayers.getOrNull((index / 2).coerceAtMost(hostPlayers.lastIndex))

@@ -125,10 +125,9 @@ fun PatooghTopBar(
             onClick = onToggleTheme,
             modifier = Modifier.testTag("theme_toggle_button"),
         ) {
-            Icon(
-                imageVector = if (themeMode == AppThemeMode.YALDA) Icons.Rounded.WbSunny else Icons.Rounded.NightsStay,
-                contentDescription = "تغییر تم",
-                tint = palette.primary,
+            Text(
+                text = themeMode.emoji,
+                fontSize = 20.sp,
             )
         }
     }
@@ -358,9 +357,10 @@ fun RulesGateScreen(
                 textAlign = TextAlign.Center,
             )
             Text(
-                text = gameId.subtitle,
+                text = "${gameId.subtitle} • بهترین برای ${gameId.recommendedLabel}",
                 style = MaterialTheme.typography.titleMedium,
                 color = gameId.accentColor,
+                textAlign = TextAlign.Center,
             )
         }
 
@@ -522,12 +522,29 @@ fun GeminiFreshCardButton(
             }
         }
         when (status) {
-            is GeminiStatus.Success -> Text(
-                text = "✨ ${status.message}",
-                style = MaterialTheme.typography.bodyMedium,
-                color = palette.success,
-                textAlign = TextAlign.Center,
-            )
+            is GeminiStatus.Success -> Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    text = "✨ ${status.message}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = palette.success,
+                    textAlign = TextAlign.Center,
+                )
+                OutlinedButton(
+                    onClick = onClick,
+                    shape = RoundedCornerShape(50.dp),
+                    border = BorderStroke(1.dp, palette.primaryLight.copy(alpha = 0.5f)),
+                    modifier = Modifier.testTag("gemini_regenerate_card_button"),
+                ) {
+                    Text(
+                        text = "این کارت خوب نبود؟ دوباره بساز ↻",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = palette.primaryLight,
+                    )
+                }
+            }
             is GeminiStatus.Error -> Text(
                 text = status.message,
                 style = MaterialTheme.typography.bodyMedium,

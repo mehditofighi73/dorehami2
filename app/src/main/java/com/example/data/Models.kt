@@ -1,6 +1,7 @@
 package com.example.data
 
 import androidx.compose.ui.graphics.Color
+import com.example.core.toFa
 import com.example.ui.theme.AppThemeMode
 
 val AVAILABLE_AVATARS = listOf("🧿", "🍉", "🫖", "🐟", "🥖", "🚗", "🌹", "🍋")
@@ -19,6 +20,7 @@ enum class GameId(
     val minPlayers: Int,
     val ruleLines: List<String>,
     val accentHex: Long,
+    val recommendedMax: Int = 12,
     val isAppendix: Boolean = false,
     val isFeatured: Boolean = false,
 ) {
@@ -33,6 +35,7 @@ enum class GameId(
             "آخر شب «طومار امشب» با قهرمان و رسواترین لحظه ساخته می‌شود و جواب‌ها با یک لمس از گوشی پاک می‌شوند."
         ),
         accentHex = 0xFFF59E0B,
+        recommendedMax = 8,
         isFeatured = true,
     ),
     HAFT_SANG(
@@ -59,6 +62,7 @@ enum class GameId(
             "در پایان مسابقه امتیازهای تیمی را مستقیم برای همه‌ی اعضای هر تیم در جدول اصلی ثبت کنید!"
         ),
         accentHex = 0xFF10B981,
+        recommendedMax = 8,
     ),
     SHAH_DOZD_VAZIR(
         title = "شاه، دزد، وزیر",
@@ -71,6 +75,7 @@ enum class GameId(
             "اگر درست بگوید شاه حکمِ خنده‌دار را برای دزد صادر می‌کند؛ اگر اشتباه کند، خودش جریمه می‌شود!"
         ),
         accentHex = 0xFFF59E0B,
+        recommendedMax = 10,
     ),
     TWENTY_QUESTIONS(
         title = "بیست‌سؤالی و چیستان",
@@ -107,6 +112,7 @@ enum class GameId(
             "جمع با «تعارف‌سنج» انیمیشنی داوری می‌کند و برنده امتیاز می‌گیرد."
         ),
         accentHex = 0xFFF5B041,
+        recommendedMax = 8,
     ),
     MOSHAREH(
         title = "مشاعره‌ی نبردی",
@@ -171,6 +177,8 @@ enum class GameId(
     );
 
     val accentColor: Color get() = Color(accentHex)
+    val recommendedLabel: String
+        get() = "${minPlayers.toFa()} تا ${recommendedMax.toFa()} نفر"
 }
 
 data class HaftSangCard(

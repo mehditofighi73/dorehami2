@@ -30,6 +30,7 @@ import androidx.compose.material.icons.rounded.Casino
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -50,6 +51,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.core.ReportCardImageHelper
 import com.example.core.SoundEngine
 import com.example.core.getFunRankTitle
 import com.example.core.toFa
@@ -62,6 +64,7 @@ import com.example.ui.theme.PatooghColors
 @Composable
 fun NightReportScreen(
     players: List<Player>,
+    groupName: String = "جمع امشب",
     matchHistory: List<MatchRecord>,
     freshCardCount: Int,
     sound: SoundEngine,
@@ -196,39 +199,24 @@ fun NightReportScreen(
                 }
             }
 
-            // Copy & Share Actions
+            // Share PNG Card + Copy & Share Text Actions
             item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    OutlinedButton(
-                        onClick = {
-                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                            cm.setPrimaryClip(ClipData.newPlainText("کارنامه‌ی امشب", reportText))
-                            Toast.makeText(context, "کارنامه‌ی امشب کپی شد!", Toast.LENGTH_SHORT).show()
-                            sound.playTick()
-                        },
-                        border = BorderStroke(1.5.dp, palette.secondaryLight),
-                        shape = RoundedCornerShape(18.dp),
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(52.dp)
-                            .testTag("copy_report_button"),
-                    ) {
-                        Icon(Icons.Rounded.ContentCopy, contentDescription = null, tint = palette.secondaryLight)
-                        Spacer(Modifier.width(6.dp))
-                        Text("کپی کارنامه", color = palette.secondaryLight)
-                    }
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Button(
                         onClick = {
-                            val sendIntent = Intent(Intent.ACTION_SEND).apply {
-                                action = Intent.ACTION_SEND
-                                putExtra(Intent.EXTRA_TEXT, reportText)
-                                type = "text/plain"
+                            val ok = ReportCardImageHelper.shareReportImage(
+                                context = context,
+                                groupName = groupName,
+                                players = players,
+                                matchHistory = matchHistory,
+                                freshCardCount = freshCardCount,
+                                palette = palette,
+                            )
+                            if (ok) {
+                                sound.playApplause()
+                            } else {
+                                Toast.makeText(context, "ساخت تصویر کارنامه ممکن نشد؛ از اشتراک متنی استفاده کنید.", Toast.LENGTH_SHORT).show()
                             }
-                            context.startActivity(Intent.createChooser(sendIntent, "اشتراک‌گذاری کارنامه‌ی پاتوق"))
-                            sound.playApplause()
                         },
                         colors = ButtonDefaults.buttonColors(
                             containerColor = palette.primary,
@@ -236,13 +224,58 @@ fun NightReportScreen(
                         ),
                         shape = RoundedCornerShape(18.dp),
                         modifier = Modifier
-                            .weight(1f)
-                            .height(52.dp)
-                            .testTag("share_report_button"),
+                            .fillMaxWidth()
+                            .height(54.dp)
+                            .testTag("share_report_image_button"),
                     ) {
-                        Icon(Icons.Rounded.Share, contentDescription = null)
-                        Spacer(Modifier.width(6.dp))
-                        Text("اشتراک‌گذاری", fontWeight = FontWeight.Bold)
+                        Icon(Icons.Rounded.Image, contentDescription = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text("اشتراک تصویر کارنامه در گروه 🖼️", fontWeight = FontWeight.Bold)
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        OutlinedButton(
+                            onClick = {
+                                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                cm.setPrimaryClip(ClipData.newPlainText("کارنامه‌ی امشب", reportText))
+                                Toast.makeText(context, "کارنامه‌ی امشب کپی شد!", Toast.LENGTH_SHORT).show()
+                                sound.playTick()
+                            },
+                            border = BorderStroke(1.5.dp, palette.secondaryLight),
+                            shape = RoundedCornerShape(18.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(50.dp)
+                                .testTag("copy_report_button"),
+                        ) {
+                            Icon(Icons.Rounded.ContentCopy, contentDescription = null, tint = palette.secondaryLight)
+                            Spacer(Modifier.width(6.dp))
+                            Text("کپی متن", color = palette.secondaryLight)
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                                    action = Intent.ACTION_SEND
+                                    putExtra(Intent.EXTRA_TEXT, reportText)
+                                    type = "text/plain"
+                                }
+                                context.startActivity(Intent.createChooser(sendIntent, "اشتراک‌گذاری متنی کارنامه‌ی پاتوق"))
+                                sound.playTick()
+                            },
+                            border = BorderStroke(1.5.dp, palette.primaryLight),
+                            shape = RoundedCornerShape(18.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(50.dp)
+                                .testTag("share_report_button"),
+                        ) {
+                            Icon(Icons.Rounded.Share, contentDescription = null, tint = palette.primaryLight)
+                            Spacer(Modifier.width(6.dp))
+                            Text("اشتراک متن", color = palette.primaryLight)
+                        }
                     }
                 }
             }

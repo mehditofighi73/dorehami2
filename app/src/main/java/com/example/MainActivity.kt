@@ -21,10 +21,12 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
@@ -33,6 +35,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.core.configureAppCheck
 import com.example.data.GameId
 import com.example.ui.components.EslimiBackground
+import com.example.ui.components.FirstRunOnboardingDialog
 import com.example.ui.components.PatooghTopBar
 import com.example.ui.components.RulesGateScreen
 import com.example.ui.games.EsmFamilGame
@@ -61,9 +64,6 @@ class MainActivity : ComponentActivity() {
         // STEP 1: Configure Firebase App Check with launch intent before any UI or ViewModels.
         configureAppCheck(this, intent)
 
-        // Keep screen awake during pass-the-phone party games (Wake Lock equivalent).
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(Color.Transparent.toArgb()),
             navigationBarStyle = SystemBarStyle.dark(Color.Transparent.toArgb()),
@@ -82,6 +82,14 @@ private fun PatooghApp(vm: PatooghViewModel) {
     var showExitGameDialog by remember { mutableStateOf(false) }
     val requestExitGame: () -> Unit = { showExitGameDialog = true }
 
+    // Keep screen awake ONLY while inside an active game to conserve battery on menus.
+    val view = LocalView.current
+    val isInGame = state.screen is AppScreen.Playing
+    DisposableEffect(view, isInGame) {
+        view.keepScreenOn = isInGame
+        onDispose { view.keepScreenOn = false }
+    }
+
     PatooghTheme(mode = state.settings.themeMode) {
         EslimiBackground {
             Box(
@@ -97,10 +105,12 @@ private fun PatooghApp(vm: PatooghViewModel) {
                     when (screen) {
                         is AppScreen.Home -> {
                             val activeGroupName = state.groups.firstOrNull { it.id == state.activeGroupId }?.name ?: "جمع امشب"
+                            val hostPlayer = state.players.getOrNull(state.hostIndex % state.players.size.coerceAtLeast(1))
                             HomeScreen(
                                 players = state.players,
                                 activeGroupName = activeGroupName,
                                 customCardCount = state.customPack.totalCount,
+                                hostPlayer = hostPlayer,
                                 themeMode = state.settings.themeMode,
                                 soundEnabled = state.settings.soundEnabled,
                                 vibrationEnabled = state.settings.vibrationEnabled,
@@ -109,6 +119,8 @@ private fun PatooghApp(vm: PatooghViewModel) {
                                 onToggleTheme = vm::toggleTheme,
                                 onToggleSound = vm::toggleSound,
                                 onToggleVibration = vm::toggleVibration,
+                                onAdvanceHost = vm::advanceHost,
+                                onQuickMatch = vm::startQuickMatch,
                                 onOpenPlayers = { vm.navigateTo(AppScreen.Players) },
                                 onOpenCustomCards = { vm.navigateTo(AppScreen.CustomCards) },
                                 onOpenPenaltyWheel = { vm.navigateTo(AppScreen.PenaltyWheel()) },
@@ -158,19 +170,23 @@ private fun PatooghApp(vm: PatooghViewModel) {
                             onImportPack = vm::importCustomPack,
                         )
 
-                        is AppScreen.NightReport -> NightReportScreen(
-                            players = state.players,
-                            matchHistory = state.matchHistory,
-                            freshCardCount = state.freshCardCount + state.freshCrazyCount,
-                            sound = vm.sound,
-                            themeMode = state.settings.themeMode,
-                            soundEnabled = state.settings.soundEnabled,
-                            onBack = vm::navigateBack,
-                            onToggleTheme = vm::toggleTheme,
-                            onToggleSound = vm::toggleSound,
-                            onClearHistory = vm::clearMatchHistory,
-                            onOpenPenaltyWheel = { loserId -> vm.navigateTo(AppScreen.PenaltyWheel(loserId)) },
-                        )
+                        is AppScreen.NightReport -> {
+                            val activeGroupName = state.groups.firstOrNull { it.id == state.activeGroupId }?.name ?: "جمع امشب"
+                            NightReportScreen(
+                                players = state.players,
+                                groupName = activeGroupName,
+                                matchHistory = state.matchHistory,
+                                freshCardCount = state.freshCardCount + state.freshCrazyCount,
+                                sound = vm.sound,
+                                themeMode = state.settings.themeMode,
+                                soundEnabled = state.settings.soundEnabled,
+                                onBack = vm::navigateBack,
+                                onToggleTheme = vm::toggleTheme,
+                                onToggleSound = vm::toggleSound,
+                                onClearHistory = vm::clearMatchHistory,
+                                onOpenPenaltyWheel = { loserId -> vm.navigateTo(AppScreen.PenaltyWheel(loserId)) },
+                            )
+                        }
 
                         is AppScreen.PenaltyWheel -> PenaltyWheelScreen(
                             players = state.players,
@@ -433,6 +449,10 @@ private fun PatooghApp(vm: PatooghViewModel) {
                             }
                         },
                     )
+                }
+
+                if (state.showOnboarding) {
+                    FirstRunOnboardingDialog(onFinish = vm::dismissOnboarding)
                 }
             }
         }

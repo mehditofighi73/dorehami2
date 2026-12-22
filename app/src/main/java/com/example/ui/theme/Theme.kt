@@ -11,9 +11,11 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 
-enum class AppThemeMode(val persianTitle: String) {
-    GHAHVEKHANEH("قهوه‌خانه"),
-    YALDA("شب یلدا"),
+enum class AppThemeMode(val persianTitle: String, val emoji: String) {
+    GHAHVEKHANEH("قهوه‌خانه", "🧿"),
+    YALDA("شب یلدا", "🍉"),
+    NOWRUZ("نوروز", "🌱"),
+    SADEH("جشن سده", "🔥"),
 }
 
 val LocalPatooghPalette = staticCompositionLocalOf { GhahvekhanehPalette }
@@ -30,7 +32,12 @@ fun PatooghTheme(
     mode: AppThemeMode = AppThemeMode.GHAHVEKHANEH,
     content: @Composable () -> Unit,
 ) {
-    val palette = if (mode == AppThemeMode.YALDA) YaldaPalette else GhahvekhanehPalette
+    val palette = when (mode) {
+        AppThemeMode.GHAHVEKHANEH -> GhahvekhanehPalette
+        AppThemeMode.YALDA -> YaldaPalette
+        AppThemeMode.NOWRUZ -> NowruzPalette
+        AppThemeMode.SADEH -> SadehPalette
+    }
 
     val colorScheme = darkColorScheme(
         primary = palette.primary,

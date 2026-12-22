@@ -71,6 +71,8 @@ data class PatooghUiState(
     val freshCrazyCount: Int = 0,
     val matchHistory: List<MatchRecord> = emptyList(),
     val customPack: CustomCardPack = CustomCardPack(),
+    val showOnboarding: Boolean = false,
+    val hostIndex: Int = 0,
 )
 
 private const val MAX_SAVED_GROUPS = 20
@@ -130,6 +132,8 @@ class PatooghViewModel(application: Application) : AndroidViewModel(application)
             freshCrazyCategories = savedCrazyCats.takeIf { it.size >= 3 },
             freshCardCount = countAllCustomCards(),
             customPack = buildCustomPack(),
+            showOnboarding = !storage.hasSeenOnboarding(),
+            hostIndex = storage.loadHostIndex(),
         )
     )
     val uiState: StateFlow<PatooghUiState> = _uiState.asStateFlow()
@@ -171,20 +175,51 @@ class PatooghViewModel(application: Application) : AndroidViewModel(application)
         _uiState.update { it.copy(naqqalLine = line) }
     }
 
+    fun dismissOnboarding() {
+        storage.markOnboardingSeen()
+        sound.playWin()
+        _uiState.update { it.copy(showOnboarding = false) }
+    }
+
+    fun advanceHost() {
+        sound.playTick()
+        _uiState.update { state ->
+            val size = state.players.size.coerceAtLeast(1)
+            val next = (state.hostIndex + 1) % size
+            storage.saveHostIndex(next)
+            val host = state.players.getOrNull(next)
+            val line = if (host != null) {
+                "نوبت میزبانی افتاد به ${host.avatar} ${host.name}! چای رو آماده کنید!"
+            } else {
+                state.naqqalLine
+            }
+            state.copy(hostIndex = next, naqqalLine = line)
+        }
+    }
+
+    fun startQuickMatch() {
+        val count = _uiState.value.players.size
+        val candidates = GameId.entries.filter {
+            !it.isAppendix && count >= it.minPlayers && count <= it.recommendedMax
+        }.ifEmpty {
+            GameId.entries.filter { !it.isAppendix && count >= it.minPlayers }
+        }.ifEmpty { listOf(GameId.PANTOMIME) }
+        val picked = candidates.random()
+        navigateTo(AppScreen.Rules(picked))
+    }
+
     fun toggleTheme() {
         sound.playTick()
         _uiState.update { state ->
-            val next = if (state.settings.themeMode == AppThemeMode.GHAHVEKHANEH) {
-                AppThemeMode.YALDA
-            } else {
-                AppThemeMode.GHAHVEKHANEH
-            }
+            val modes = AppThemeMode.entries
+            val next = modes[(modes.indexOf(state.settings.themeMode) + 1) % modes.size]
             val newSettings = state.settings.copy(themeMode = next)
             storage.saveSettings(newSettings)
-            val line = if (next == AppThemeMode.YALDA) {
-                "هندوانه قاچ شد و انارها دونه! یلداتون مبارک!"
-            } else {
-                "برگشتیم به قهوه‌خانه‌ی شبانه؛ استکان چای‌ها رو بچینید!"
+            val line = when (next) {
+                AppThemeMode.YALDA -> "هندوانه قاچ شد و انارها دونه! یلداتون مبارک!"
+                AppThemeMode.NOWRUZ -> "بوی سبزه و سنبل میاد! نوروزتون پیروز!"
+                AppThemeMode.SADEH -> "آتش سده روشن شد؛ شب‌نشینی گرم‌تر شد!"
+                AppThemeMode.GHAHVEKHANEH -> "برگشتیم به قهوه‌خانه‌ی شبانه؛ استکان چای‌ها رو بچینید!"
             }
             state.copy(settings = newSettings, naqqalLine = line)
         }
@@ -740,7 +775,9 @@ class PatooghViewModel(application: Application) : AndroidViewModel(application)
         _uiState.update { state ->
             val updated = (listOf(rec) + state.matchHistory).take(20)
             val groups = persistActiveGroupHistory(state, updated)
-            state.copy(matchHistory = updated, groups = groups)
+            val nextHost = (state.hostIndex + 1) % state.players.size.coerceAtLeast(1)
+            storage.saveHostIndex(nextHost)
+            state.copy(matchHistory = updated, groups = groups, hostIndex = nextHost)
         }
     }
 

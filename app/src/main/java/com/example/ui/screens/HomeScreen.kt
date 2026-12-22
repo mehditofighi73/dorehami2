@@ -21,9 +21,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Casino
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.Vibration
@@ -70,6 +72,7 @@ fun HomeScreen(
     players: List<Player>,
     activeGroupName: String = "جمع امشب",
     customCardCount: Int = 0,
+    hostPlayer: Player? = null,
     themeMode: AppThemeMode,
     soundEnabled: Boolean,
     vibrationEnabled: Boolean,
@@ -78,6 +81,8 @@ fun HomeScreen(
     onToggleTheme: () -> Unit,
     onToggleSound: () -> Unit,
     onToggleVibration: () -> Unit,
+    onAdvanceHost: () -> Unit = {},
+    onQuickMatch: () -> Unit = {},
     onOpenPlayers: () -> Unit,
     onOpenCustomCards: () -> Unit,
     onOpenPenaltyWheel: () -> Unit,
@@ -109,8 +114,14 @@ fun HomeScreen(
     var finalStarter by remember { mutableStateOf<Player?>(null) }
 
     Column(modifier = modifier.fillMaxSize()) {
+        val topTitle = when (themeMode) {
+            AppThemeMode.YALDA -> "پاتوقِ شب یلدا 🍉"
+            AppThemeMode.NOWRUZ -> "پاتوقِ نوروزی 🌱"
+            AppThemeMode.SADEH -> "پاتوقِ جشن سده 🔥"
+            AppThemeMode.GHAHVEKHANEH -> "پاتوق شبانه 🫖"
+        }
         PatooghTopBar(
-            title = if (themeMode == AppThemeMode.YALDA) "پاتوق ۲ • شب یلدا 🍉" else "پاتوق ۲ • شبانه 🫖",
+            title = topTitle,
             themeMode = themeMode,
             soundEnabled = soundEnabled,
             onBack = null,
@@ -136,7 +147,7 @@ fun HomeScreen(
                         modifier = Modifier.size(168.dp),
                     )
                     Text(
-                        text = "پاتوق ۲",
+                        text = "پاتوق",
                         style = MaterialTheme.typography.displayLarge.copy(fontSize = 46.sp),
                         color = palette.primary,
                     )
@@ -167,7 +178,7 @@ fun HomeScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
-                            Text(if (themeMode == AppThemeMode.YALDA) "🍉" else "🧿", fontSize = 16.sp)
+                            Text(themeMode.emoji, fontSize = 16.sp)
                             Text(
                                 text = "تم: ${themeMode.persianTitle}",
                                 style = MaterialTheme.typography.labelLarge,
@@ -202,6 +213,76 @@ fun HomeScreen(
                                 style = MaterialTheme.typography.labelMedium,
                                 color = if (vibrationEnabled) palette.secondaryLight else palette.textSecondary,
                             )
+                        }
+                    }
+                }
+            }
+
+            // Rotating Host Chip + Quick Match Row
+            if (hostPlayer != null) {
+                item {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Surface(
+                            onClick = onAdvanceHost,
+                            shape = RoundedCornerShape(50.dp),
+                            color = palette.primary.copy(alpha = 0.16f),
+                            border = BorderStroke(1.dp, palette.primary.copy(alpha = 0.65f)),
+                            modifier = Modifier
+                                .weight(1.2f)
+                                .testTag("home_host_rotation_chip"),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Mic,
+                                    contentDescription = "نوبت میزبانی",
+                                    tint = palette.primaryLight,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = "میزبان: ${hostPlayer.avatar} ${hostPlayer.name}",
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                    color = palette.primaryLight,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                        Surface(
+                            onClick = onQuickMatch,
+                            shape = RoundedCornerShape(50.dp),
+                            color = palette.primary,
+                            modifier = Modifier
+                                .weight(0.95f)
+                                .testTag("home_quick_match_button"),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Bolt,
+                                    contentDescription = "شروع سریع",
+                                    tint = palette.backgroundDeep,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(Modifier.width(4.dp))
+                                Text(
+                                    text = "شروع سریع",
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                    color = palette.backgroundDeep,
+                                    maxLines = 1,
+                                )
+                            }
                         }
                     }
                 }
@@ -848,6 +929,14 @@ private fun GameTileCard(
                     text = game.subtitle,
                     style = MaterialTheme.typography.labelMedium,
                     color = game.accentColor,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = "بهترین: ${game.recommendedLabel}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = palette.textSecondary,
                     textAlign = TextAlign.Center,
                     maxLines = 1,
                 )

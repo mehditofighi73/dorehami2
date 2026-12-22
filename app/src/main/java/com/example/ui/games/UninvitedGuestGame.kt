@@ -47,6 +47,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.example.core.AccurateCountdownEffect
 import com.example.core.SoundEngine
 import com.example.core.toFa
 import com.example.data.GameId
@@ -97,29 +99,29 @@ fun UninvitedGuestGame(
         (others + location.name).shuffled()
     }
 
-    var phase by remember(roundSeed) { mutableStateOf(GuestPhase.REVEAL_ROLES) }
-    var currentRevealIdx by remember(roundSeed) { mutableIntStateOf(0) }
-    var secondsLeft by remember(roundSeed) { mutableIntStateOf(300) } // 5 minutes
-    var timerRunning by remember(roundSeed) { mutableStateOf(true) }
-    var votedPlayerId by remember(roundSeed) { mutableStateOf<String?>(null) }
-    var guestCaught by remember(roundSeed) { mutableStateOf(false) }
-    var guestGuessedRight by remember(roundSeed) { mutableStateOf(false) }
-    var guestPickedPlace by remember(roundSeed) { mutableStateOf<String?>(null) }
-    var loserId by remember(roundSeed) { mutableStateOf<String?>(null) }
-    var resultMessage by remember(roundSeed) { mutableStateOf("") }
+    var phase by rememberSaveable(roundSeed) { mutableStateOf(GuestPhase.REVEAL_ROLES) }
+    var currentRevealIdx by rememberSaveable(roundSeed) { mutableIntStateOf(0) }
+    var secondsLeft by rememberSaveable(roundSeed) { mutableIntStateOf(300) } // 5 minutes
+    var timerRunning by rememberSaveable(roundSeed) { mutableStateOf(true) }
+    var votedPlayerId by rememberSaveable(roundSeed) { mutableStateOf<String?>(null) }
+    var guestCaught by rememberSaveable(roundSeed) { mutableStateOf(false) }
+    var guestGuessedRight by rememberSaveable(roundSeed) { mutableStateOf(false) }
+    var guestPickedPlace by rememberSaveable(roundSeed) { mutableStateOf<String?>(null) }
+    var loserId by rememberSaveable(roundSeed) { mutableStateOf<String?>(null) }
+    var resultMessage by rememberSaveable(roundSeed) { mutableStateOf("") }
 
-    LaunchedEffect(phase, timerRunning, secondsLeft) {
-        if (phase == GuestPhase.DISCUSS_TIMER && timerRunning && secondsLeft > 0) {
-            delay(1000L)
-            secondsLeft--
-            if (secondsLeft == 0) {
-                sound.playKettleWhistle()
-                phase = GuestPhase.VOTE_SUSPECT
-            } else if (secondsLeft <= 10) {
-                sound.playTick()
-            }
-        }
-    }
+    AccurateCountdownEffect(
+        running = phase == GuestPhase.DISCUSS_TIMER && timerRunning && secondsLeft > 0,
+        secondsLeft = secondsLeft,
+        onSecondsChanged = { secondsLeft = it },
+        onTickWarning = { sound.playTick() },
+        onFinished = {
+            sound.playKettleWhistle()
+            phase = GuestPhase.VOTE_SUSPECT
+        },
+        resetKey = Pair(phase, roundSeed),
+        warningThreshold = 10,
+    )
 
     Column(modifier = Modifier.fillMaxSize()) {
         PatooghTopBar(

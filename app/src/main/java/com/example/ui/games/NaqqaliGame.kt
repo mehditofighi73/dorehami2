@@ -53,6 +53,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.example.core.AccurateCountdownEffect
 import com.example.core.SoundEngine
 import com.example.core.toFa
 import com.example.data.GameId
@@ -91,29 +93,28 @@ fun NaqqaliGame(
     val palette = PatooghColors.current
     val accent = GameId.NAQQALI.accentColor
 
-    var roundSeed by remember { mutableIntStateOf(0) }
+    var roundSeed by rememberSaveable { mutableIntStateOf(0) }
     val opening = remember(roundSeed) { drawOpening() }
-    var playerIdx by remember(roundSeed) { mutableIntStateOf(0) }
+    var playerIdx by rememberSaveable(roundSeed) { mutableIntStateOf(0) }
     var words by remember(roundSeed) { mutableStateOf(drawThreeWords()) }
-    var lineDraft by remember(roundSeed) { mutableStateOf("") }
-    var secondsLeft by remember(roundSeed) { mutableIntStateOf(20) }
-    var timerRunning by remember(roundSeed) { mutableStateOf(false) }
-    var rerollUsed by remember(roundSeed) { mutableStateOf(false) }
-    var phase by remember(roundSeed) { mutableStateOf(NaqqaliPhase.TELLING) }
+    var lineDraft by rememberSaveable(roundSeed) { mutableStateOf("") }
+    var secondsLeft by rememberSaveable(roundSeed) { mutableIntStateOf(20) }
+    var timerRunning by rememberSaveable(roundSeed) { mutableStateOf(false) }
+    var rerollUsed by rememberSaveable(roundSeed) { mutableStateOf(false) }
+    var phase by rememberSaveable(roundSeed) { mutableStateOf(NaqqaliPhase.TELLING) }
     val storyLines = remember(roundSeed) { mutableStateListOf<StoryLine>() }
 
-    LaunchedEffect(phase, timerRunning, secondsLeft) {
-        if (phase == NaqqaliPhase.TELLING && timerRunning && secondsLeft > 0) {
-            delay(1000L)
-            secondsLeft--
-            if (secondsLeft == 0) {
-                sound.playKettleWhistle()
-                phase = NaqqaliPhase.RATING
-            } else if (secondsLeft <= 5) {
-                sound.playTick()
-            }
-        }
-    }
+    AccurateCountdownEffect(
+        running = phase == NaqqaliPhase.TELLING && timerRunning && secondsLeft > 0,
+        secondsLeft = secondsLeft,
+        onSecondsChanged = { secondsLeft = it },
+        onTickWarning = { sound.playTick() },
+        onFinished = {
+            sound.playKettleWhistle()
+            phase = NaqqaliPhase.RATING
+        },
+        resetKey = Pair(phase, playerIdx),
+    )
 
     Column(modifier = Modifier.fillMaxSize()) {
         PatooghTopBar(

@@ -51,6 +51,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.example.core.AccurateCountdownEffect
 import com.example.core.SoundEngine
 import com.example.core.toFa
 import com.example.data.GameId
@@ -94,19 +96,19 @@ fun ShahDozdVazirGame(
     val palette = PatooghColors.current
     val accent = GameId.SHAH_DOZD_VAZIR.accentColor
 
-    var phase by remember { mutableStateOf(ShahPhase.DEAL) }
-    var roundNumber by remember { mutableIntStateOf(1) }
+    var phase by rememberSaveable { mutableStateOf(ShahPhase.DEAL) }
+    var roundNumber by rememberSaveable { mutableIntStateOf(1) }
     var roleMap by remember { mutableStateOf(assignShahRoles(players)) }
-    var dealIndex by remember { mutableIntStateOf(0) }
-    var shahRevealed by remember { mutableStateOf(false) }
-    var vazirRevealed by remember { mutableStateOf(false) }
-    var secondsLeft by remember { mutableIntStateOf(45) }
-    var isCourtTimerRunning by remember { mutableStateOf(true) }
-    var currentQuestion by remember { mutableStateOf(TraditionalGamesBank.vazirQuestions.random()) }
-    var accusedPlayerId by remember { mutableStateOf<String?>(null) }
-    var vazirCaughtThief by remember { mutableStateOf(false) }
-    var selectedDecree by remember { mutableStateOf(TraditionalGamesBank.royalDecrees.random()) }
-    var scoresApplied by remember { mutableStateOf(false) }
+    var dealIndex by rememberSaveable { mutableIntStateOf(0) }
+    var shahRevealed by rememberSaveable { mutableStateOf(false) }
+    var vazirRevealed by rememberSaveable { mutableStateOf(false) }
+    var secondsLeft by rememberSaveable { mutableIntStateOf(45) }
+    var isCourtTimerRunning by rememberSaveable { mutableStateOf(true) }
+    var currentQuestion by rememberSaveable { mutableStateOf(TraditionalGamesBank.vazirQuestions.random()) }
+    var accusedPlayerId by rememberSaveable { mutableStateOf<String?>(null) }
+    var vazirCaughtThief by rememberSaveable { mutableStateOf(false) }
+    var selectedDecree by rememberSaveable { mutableStateOf(TraditionalGamesBank.royalDecrees.random()) }
+    var scoresApplied by rememberSaveable { mutableStateOf(false) }
 
     val shahPlayer = remember(roleMap, players) { players.find { roleMap[it.id] == ShahRole.SHAH } }
     val vazirPlayer = remember(roleMap, players) { players.find { roleMap[it.id] == ShahRole.VAZIR } }
@@ -117,17 +119,14 @@ fun ShahDozdVazirGame(
         players.filter { it.id != shahPlayer?.id && it.id != vazirPlayer?.id }
     }
 
-    LaunchedEffect(phase, isCourtTimerRunning, secondsLeft) {
-        if (phase == ShahPhase.COURT && isCourtTimerRunning && secondsLeft > 0) {
-            delay(1000L)
-            secondsLeft--
-            if (secondsLeft == 0) {
-                sound.playKettleWhistle()
-            } else if (secondsLeft <= 5) {
-                sound.playTick()
-            }
-        }
-    }
+    AccurateCountdownEffect(
+        running = phase == ShahPhase.COURT && isCourtTimerRunning && secondsLeft > 0,
+        secondsLeft = secondsLeft,
+        onSecondsChanged = { secondsLeft = it },
+        onTickWarning = { sound.playTick() },
+        onFinished = { sound.playKettleWhistle() },
+        resetKey = Pair(phase, roundNumber),
+    )
 
     fun startNextRound() {
         roundNumber++

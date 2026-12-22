@@ -49,6 +49,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.GeminiStatus
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.example.core.AccurateCountdownEffect
 import com.example.core.SoundEngine
 import com.example.core.toFa
 import com.example.data.EsmFamilBank
@@ -83,12 +85,12 @@ fun EsmFamilGame(
     val palette = PatooghColors.current
     val accent = GameId.ESM_FAMIL.accentColor
 
-    var roundSeed by remember { mutableIntStateOf(0) }
-    var chosenDuration by remember { mutableIntStateOf(90) }
+    var roundSeed by rememberSaveable { mutableIntStateOf(0) }
+    var chosenDuration by rememberSaveable { mutableIntStateOf(90) }
     var letter by remember(roundSeed) { mutableStateOf(drawLetter()) }
     var categories by remember(roundSeed) { mutableStateOf(EsmFamilBank.drawSixMixedCategories()) }
-    var seenCrazyCount by remember { mutableIntStateOf(freshCrazyCount) }
-    var phase by remember(roundSeed) { mutableStateOf(EsmFamilPhase.READY) }
+    var seenCrazyCount by rememberSaveable { mutableIntStateOf(freshCrazyCount) }
+    var phase by rememberSaveable(roundSeed) { mutableStateOf(EsmFamilPhase.READY) }
 
     LaunchedEffect(freshCrazyCount) {
         if (freshCrazyCount > seenCrazyCount) {
@@ -100,8 +102,8 @@ fun EsmFamilGame(
             }
         }
     }
-    var secondsLeft by remember(roundSeed, chosenDuration) { mutableIntStateOf(chosenDuration) }
-    var stoppedByWhistle by remember(roundSeed) { mutableStateOf(false) }
+    var secondsLeft by rememberSaveable(roundSeed, chosenDuration) { mutableIntStateOf(chosenDuration) }
+    var stoppedByWhistle by rememberSaveable(roundSeed) { mutableStateOf(false) }
 
     // playerId -> (categoryIdx -> score: 0, 5, or 10)
     var currentScoreIdx by remember(roundSeed) { mutableIntStateOf(0) }
@@ -112,19 +114,18 @@ fun EsmFamilGame(
         }
     }
 
-    LaunchedEffect(phase, secondsLeft) {
-        if (phase == EsmFamilPhase.PLAYING && secondsLeft > 0) {
-            delay(1000L)
-            secondsLeft--
-            if (secondsLeft == 0) {
-                sound.playKettleWhistle()
-                stoppedByWhistle = true
-                phase = EsmFamilPhase.SCORING
-            } else if (secondsLeft <= 5) {
-                sound.playTick()
-            }
-        }
-    }
+    AccurateCountdownEffect(
+        running = phase == EsmFamilPhase.PLAYING && secondsLeft > 0,
+        secondsLeft = secondsLeft,
+        onSecondsChanged = { secondsLeft = it },
+        onTickWarning = { sound.playTick() },
+        onFinished = {
+            sound.playKettleWhistle()
+            stoppedByWhistle = true
+            phase = EsmFamilPhase.SCORING
+        },
+        resetKey = Pair(phase, roundSeed),
+    )
 
     Column(modifier = Modifier.fillMaxSize()) {
         PatooghTopBar(

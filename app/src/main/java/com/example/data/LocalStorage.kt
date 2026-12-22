@@ -15,6 +15,8 @@ private const val KEY_HISTORY = "match_history_json"
 private const val KEY_GROUPS = "saved_groups_json"
 private const val KEY_ACTIVE_GROUP_ID = "active_group_id"
 private const val KEY_CUSTOM_SHAHNAMEH = "custom_shahnameh_prompts_json"
+private const val KEY_ONBOARDING_SEEN = "has_seen_onboarding"
+private const val KEY_HOST_INDEX = "host_rotation_index"
 
 class LocalStorage(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -69,6 +71,16 @@ class LocalStorage(context: Context) {
             .putBoolean(KEY_SOUND, settings.soundEnabled)
             .putBoolean(KEY_VIBRATION, settings.vibrationEnabled)
             .apply()
+    }
+
+    fun hasSeenOnboarding(): Boolean = prefs.getBoolean(KEY_ONBOARDING_SEEN, false)
+    fun markOnboardingSeen() {
+        prefs.edit().putBoolean(KEY_ONBOARDING_SEEN, true).apply()
+    }
+
+    fun loadHostIndex(): Int = prefs.getInt(KEY_HOST_INDEX, 0).coerceAtLeast(0)
+    fun saveHostIndex(index: Int) {
+        prefs.edit().putInt(KEY_HOST_INDEX, index.coerceAtLeast(0)).apply()
     }
 
     fun loadMatchHistory(): List<MatchRecord> {

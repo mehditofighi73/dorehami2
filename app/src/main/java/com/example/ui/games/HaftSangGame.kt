@@ -69,6 +69,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.GeminiStatus
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.example.core.AccurateCountdownEffect
 import com.example.core.SoundEngine
 import com.example.core.toFa
 import com.example.data.GameId
@@ -151,13 +153,13 @@ fun HaftSangGame(
     var savedToLeaderboard by remember { mutableStateOf(false) }
 
     // Turn state
-    var stonesDown by remember { mutableIntStateOf(0) } // 0..7
+    var stonesDown by rememberSaveable { mutableIntStateOf(0) } // 0..7
     var currentCard by remember { mutableStateOf(drawCard()) }
     var currentTwist by remember { mutableStateOf(drawTwist()) }
-    var secondsLeft by remember { mutableIntStateOf(turnDurationSec) }
-    var isPaused by remember { mutableStateOf(false) }
-    var passesLeft by remember { mutableIntStateOf(2) }
-    var seenFreshCount by remember { mutableIntStateOf(freshCardCount) }
+    var secondsLeft by rememberSaveable { mutableIntStateOf(turnDurationSec) }
+    var isPaused by rememberSaveable { mutableStateOf(false) }
+    var passesLeft by rememberSaveable { mutableIntStateOf(2) }
+    var seenFreshCount by rememberSaveable { mutableIntStateOf(freshCardCount) }
     val turnLog = remember { mutableStateListOf<PlayedStoneLog>() }
 
     // Keep fresh Gemini card immediately usable
@@ -170,19 +172,18 @@ fun HaftSangGame(
         }
     }
 
-    // Timer loop
-    LaunchedEffect(phase, secondsLeft, isPaused) {
-        if (phase == HaftSangPhase.PLAYING && !isPaused && secondsLeft > 0) {
-            delay(1000L)
-            secondsLeft--
-            if (secondsLeft == 0) {
-                sound.playKettleWhistle()
-                phase = HaftSangPhase.TURN_END
-            } else if (secondsLeft <= 5) {
-                sound.playTick()
-            }
-        }
-    }
+    // Accurate elapsedRealtime timer loop
+    AccurateCountdownEffect(
+        running = phase == HaftSangPhase.PLAYING && !isPaused && secondsLeft > 0,
+        secondsLeft = secondsLeft,
+        onSecondsChanged = { secondsLeft = it },
+        onTickWarning = { sound.playTick() },
+        onFinished = {
+            sound.playKettleWhistle()
+            phase = HaftSangPhase.TURN_END
+        },
+        resetKey = phase,
+    )
 
     val activeMemberIds = if (activeTeam == 1) team1Members else team2Members
     val activeActor = remember(players, activeMemberIds, activeTeam, team1ActorIdx, team2ActorIdx) {

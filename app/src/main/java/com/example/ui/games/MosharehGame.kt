@@ -49,6 +49,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.example.core.AccurateCountdownEffect
 import com.example.core.SoundEngine
 import com.example.core.toFa
 import com.example.data.GameId
@@ -81,17 +83,17 @@ fun MosharehGame(
     val team2Players = remember(players) { players.filterIndexed { idx, _ -> idx % 2 == 1 }.ifEmpty { team1Players } }
 
     var starter by remember { mutableStateOf(MosharehBank.starterCouplets.random()) }
-    var currentLetter by remember { mutableStateOf(starter.second) }
-    var activeTeam by remember { mutableIntStateOf(1) } // 1 or 2
-    var team1Lives by remember { mutableIntStateOf(3) }
-    var team2Lives by remember { mutableIntStateOf(3) }
-    var team1Verses by remember { mutableIntStateOf(0) }
-    var team2Verses by remember { mutableIntStateOf(0) }
-    var secondsLeft by remember { mutableIntStateOf(20) }
-    var hasStarted by remember { mutableStateOf(false) }
-    var isRunning by remember { mutableStateOf(false) }
-    var showObjectionDialog by remember { mutableStateOf(false) }
-    var winnerTeam by remember { mutableStateOf<Int?>(null) }
+    var currentLetter by rememberSaveable { mutableStateOf(starter.second) }
+    var activeTeam by rememberSaveable { mutableIntStateOf(1) } // 1 or 2
+    var team1Lives by rememberSaveable { mutableIntStateOf(3) }
+    var team2Lives by rememberSaveable { mutableIntStateOf(3) }
+    var team1Verses by rememberSaveable { mutableIntStateOf(0) }
+    var team2Verses by rememberSaveable { mutableIntStateOf(0) }
+    var secondsLeft by rememberSaveable { mutableIntStateOf(20) }
+    var hasStarted by rememberSaveable { mutableStateOf(false) }
+    var isRunning by rememberSaveable { mutableStateOf(false) }
+    var showObjectionDialog by rememberSaveable { mutableStateOf(false) }
+    var winnerTeam by rememberSaveable { mutableStateOf<Int?>(null) }
 
     fun finishMatch(winningTeam: Int) {
         winnerTeam = winningTeam
@@ -126,17 +128,14 @@ fun MosharehGame(
         secondsLeft = 20
     }
 
-    LaunchedEffect(hasStarted, isRunning, secondsLeft, winnerTeam, showObjectionDialog) {
-        if (hasStarted && winnerTeam == null && isRunning && !showObjectionDialog && secondsLeft > 0) {
-            delay(1000L)
-            secondsLeft--
-            if (secondsLeft == 0) {
-                loseHeart(activeTeam)
-            } else if (secondsLeft <= 5) {
-                sound.playTick()
-            }
-        }
-    }
+    AccurateCountdownEffect(
+        running = hasStarted && winnerTeam == null && isRunning && !showObjectionDialog && secondsLeft > 0,
+        secondsLeft = secondsLeft,
+        onSecondsChanged = { secondsLeft = it },
+        onTickWarning = { sound.playTick() },
+        onFinished = { loseHeart(activeTeam) },
+        resetKey = Triple(activeTeam, team1Verses + team2Verses, team1Lives + team2Lives),
+    )
 
     Column(modifier = Modifier.fillMaxSize()) {
         PatooghTopBar(

@@ -46,6 +46,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.GeminiStatus
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.example.core.AccurateCountdownEffect
 import com.example.core.SoundEngine
 import com.example.core.toFa
 import com.example.data.GameId
@@ -83,16 +85,16 @@ fun PantomimeGame(
     val team1Players = remember(players) { players.filterIndexed { idx, _ -> idx % 2 == 0 } }
     val team2Players = remember(players) { players.filterIndexed { idx, _ -> idx % 2 == 1 }.ifEmpty { team1Players } }
 
-    var team1Score by remember { mutableIntStateOf(0) }
-    var team2Score by remember { mutableIntStateOf(0) }
-    var activeTeam by remember { mutableIntStateOf(1) }
-    var phase by remember { mutableStateOf(PantoPhase.READY) }
-    var currentPhrase by remember { mutableStateOf(drawProverb()) }
-    var seenFreshCount by remember { mutableIntStateOf(freshCardCount) }
-    var secondsLeft by remember { mutableIntStateOf(60) }
-    var isTimerRunning by remember { mutableStateOf(true) }
-    var passesLeft by remember { mutableIntStateOf(2) }
-    var lastResult by remember { mutableStateOf("") }
+    var team1Score by rememberSaveable { mutableIntStateOf(0) }
+    var team2Score by rememberSaveable { mutableIntStateOf(0) }
+    var activeTeam by rememberSaveable { mutableIntStateOf(1) }
+    var phase by rememberSaveable { mutableStateOf(PantoPhase.READY) }
+    var currentPhrase by rememberSaveable { mutableStateOf(drawProverb()) }
+    var seenFreshCount by rememberSaveable { mutableIntStateOf(freshCardCount) }
+    var secondsLeft by rememberSaveable { mutableIntStateOf(60) }
+    var isTimerRunning by rememberSaveable { mutableStateOf(true) }
+    var passesLeft by rememberSaveable { mutableIntStateOf(2) }
+    var lastResult by rememberSaveable { mutableStateOf("") }
 
     LaunchedEffect(freshCardCount) {
         if (freshCardCount > seenFreshCount) {
@@ -103,21 +105,20 @@ fun PantomimeGame(
         }
     }
 
-    LaunchedEffect(phase, isTimerRunning, secondsLeft) {
-        if (phase == PantoPhase.PLAYING && isTimerRunning && secondsLeft > 0) {
-            delay(1000L)
-            secondsLeft--
-            if (secondsLeft == 0) {
-                sound.playKettleWhistle()
-                val teamLabel = if (activeTeam == 1) "فیروزه" else "زعفران"
-                lastResult = "زمان تمام شد! ضرب‌المثل «$currentPhrase» بود."
-                onRecordMatch("پانتومیم ضرب‌المثلی", "زمان تمام شد (تیم $teamLabel)", "عبارت: «$currentPhrase»")
-                phase = PantoPhase.TURN_END
-            } else if (secondsLeft <= 5) {
-                sound.playTick()
-            }
-        }
-    }
+    AccurateCountdownEffect(
+        running = phase == PantoPhase.PLAYING && isTimerRunning && secondsLeft > 0,
+        secondsLeft = secondsLeft,
+        onSecondsChanged = { secondsLeft = it },
+        onTickWarning = { sound.playTick() },
+        onFinished = {
+            sound.playKettleWhistle()
+            val teamLabel = if (activeTeam == 1) "فیروزه" else "زعفران"
+            lastResult = "زمان تمام شد! ضرب‌المثل «$currentPhrase» بود."
+            onRecordMatch("پانتومیم ضرب‌المثلی", "زمان تمام شد (تیم $teamLabel)", "عبارت: «$currentPhrase»")
+            phase = PantoPhase.TURN_END
+        },
+        resetKey = Pair(phase, activeTeam),
+    )
 
     Column(modifier = Modifier.fillMaxSize()) {
         PatooghTopBar(

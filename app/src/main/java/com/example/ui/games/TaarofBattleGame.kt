@@ -51,6 +51,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.GeminiStatus
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.example.core.AccurateCountdownEffect
 import com.example.core.SoundEngine
 import com.example.core.toFa
 import com.example.data.GameId
@@ -85,10 +87,10 @@ fun TaarofBattleGame(
     val palette = PatooghColors.current
     val accent = GameId.TAAROF_BATTLE.accentColor
 
-    var roundSeed by remember { mutableIntStateOf(0) }
+    var roundSeed by rememberSaveable { mutableIntStateOf(0) }
     var scenario by remember(roundSeed) { mutableStateOf(drawScenario()) }
-    var seenFreshCount by remember { mutableIntStateOf(freshCardCount) }
-    var phase by remember(roundSeed) { mutableStateOf(TaarofPhase.SETUP) }
+    var seenFreshCount by rememberSaveable { mutableIntStateOf(freshCardCount) }
+    var phase by rememberSaveable(roundSeed) { mutableStateOf(TaarofPhase.SETUP) }
 
     LaunchedEffect(freshCardCount) {
         if (freshCardCount > seenFreshCount) {
@@ -99,44 +101,44 @@ fun TaarofBattleGame(
         }
     }
 
-    var p1Id by remember { mutableStateOf(players.getOrNull(0)?.id) }
-    var p2Id by remember { mutableStateOf(players.getOrNull(1)?.id ?: players.getOrNull(0)?.id) }
+    var p1Id by rememberSaveable { mutableStateOf(players.getOrNull(0)?.id) }
+    var p2Id by rememberSaveable { mutableStateOf(players.getOrNull(1)?.id ?: players.getOrNull(0)?.id) }
     val p1 = players.find { it.id == p1Id } ?: players[0]
     val p2 = players.find { it.id == p2Id } ?: players.getOrElse(1) { players[0] }
 
-    var activePlayer by remember(roundSeed) { mutableIntStateOf(1) } // 1 or 2
-    var turnSeconds by remember(roundSeed) { mutableIntStateOf(4) }
-    var isPaused by remember(roundSeed) { mutableStateOf(false) }
-    var volleyCount by remember(roundSeed) { mutableIntStateOf(0) }
-    var meterValue by remember(roundSeed) { mutableFloatStateOf(0.5f) } // 0 = p2 leads, 1 = p1 leads
+    var activePlayer by rememberSaveable(roundSeed) { mutableIntStateOf(1) } // 1 or 2
+    var turnSeconds by rememberSaveable(roundSeed) { mutableIntStateOf(4) }
+    var isPaused by rememberSaveable(roundSeed) { mutableStateOf(false) }
+    var volleyCount by rememberSaveable(roundSeed) { mutableIntStateOf(0) }
+    var meterValue by rememberSaveable(roundSeed) { mutableFloatStateOf(0.5f) } // 0 = p2 leads, 1 = p1 leads
     val animatedMeter by animateFloatAsState(meterValue, animationSpec = spring(), label = "meter")
-    var winnerId by remember(roundSeed) { mutableStateOf<String?>(null) }
-    var loserId by remember(roundSeed) { mutableStateOf<String?>(null) }
-    var reasonText by remember(roundSeed) { mutableStateOf("") }
+    var winnerId by rememberSaveable(roundSeed) { mutableStateOf<String?>(null) }
+    var loserId by rememberSaveable(roundSeed) { mutableStateOf<String?>(null) }
+    var reasonText by rememberSaveable(roundSeed) { mutableStateOf("") }
 
-    LaunchedEffect(phase, isPaused, activePlayer, turnSeconds) {
-        if (phase == TaarofPhase.BATTLE && !isPaused && turnSeconds > 0) {
-            delay(1000L)
-            turnSeconds--
-            if (turnSeconds == 0) {
-                sound.playBuzz()
-                val loser = if (activePlayer == 1) p1 else p2
-                val winner = if (activePlayer == 1) p2 else p1
-                winnerId = winner.id
-                loserId = loser.id
-                reasonText = "${loser.name} بیشتر از ۴ ثانیه مکث کرد و تعارف رو باخت!"
-                onAddScore(winner.id, 6)
-                onRecordMatch(
-                    "نبرد تعارف",
-                    winner.name,
-                    "«${scenario.title}» • ${volleyCount.toFa()} پاس‌کاری (+۶)",
-                )
-                phase = TaarofPhase.RESULT
-            } else {
-                sound.playTick()
-            }
-        }
-    }
+    AccurateCountdownEffect(
+        running = phase == TaarofPhase.BATTLE && !isPaused && turnSeconds > 0,
+        secondsLeft = turnSeconds,
+        onSecondsChanged = { turnSeconds = it },
+        onTickWarning = { sound.playTick() },
+        onFinished = {
+            sound.playBuzz()
+            val loser = if (activePlayer == 1) p1 else p2
+            val winner = if (activePlayer == 1) p2 else p1
+            winnerId = winner.id
+            loserId = loser.id
+            reasonText = "${loser.name} بیشتر از ۴ ثانیه مکث کرد و تعارف رو باخت!"
+            onAddScore(winner.id, 6)
+            onRecordMatch(
+                "نبرد تعارف",
+                winner.name,
+                "«${scenario.title}» • ${volleyCount.toFa()} پاس‌کاری (+۶)",
+            )
+            phase = TaarofPhase.RESULT
+        },
+        resetKey = Pair(activePlayer, volleyCount),
+        warningThreshold = 4,
+    )
 
     Column(modifier = Modifier.fillMaxSize()) {
         PatooghTopBar(
