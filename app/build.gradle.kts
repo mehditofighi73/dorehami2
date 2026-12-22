@@ -13,11 +13,12 @@ android {
   compileSdk { version = release(37) { minorApiLevel = 0 } }
 
   defaultConfig {
+    // Keep the registered Firebase Android app identity until a replacement is registered.
     applicationId = "com.aistudio.patoogh.kzxqmp"
     minSdk = 24
     targetSdk = 37
-    versionCode = 1
-    versionName = "1.0"
+    versionCode = 2
+    versionName = "1.0.0"
 
     val recaptchaOverride = (
       System.getenv("RECAPTCHA_SITE_KEY")?.trim()?.takeIf { it.isNotEmpty() }
@@ -114,6 +115,7 @@ dependencies {
   // implementation(libs.androidx.navigation.compose)
   // implementation(libs.androidx.room.ktx)
   // implementation(libs.androidx.room.runtime)
+  // implementation(libs.androidx.room.compiler)
   // implementation(libs.coil.compose)
   // implementation(libs.converter.moshi)
   implementation(libs.firebase.ai)
