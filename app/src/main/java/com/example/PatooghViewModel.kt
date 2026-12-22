@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.core.AiCardResult
+import com.example.core.CustomCardPack
 import com.example.core.GeminiCardGenerator
 import com.example.core.SoundEngine
 import com.example.data.AVAILABLE_AVATARS
@@ -25,6 +26,7 @@ import com.example.data.PenaltiesBank
 import com.example.data.PenaltyItem
 import com.example.data.Player
 import com.example.data.ProverbsBank
+import com.example.data.SavedGroup
 import com.example.data.TaarofBank
 import com.example.data.TaarofScenario
 import com.example.data.TraditionalGamesBank
@@ -41,6 +43,7 @@ import java.util.UUID
 sealed interface AppScreen {
     data object Home : AppScreen
     data object Players : AppScreen
+    data object CustomCards : AppScreen
     data object NightReport : AppScreen
     data class PenaltyWheel(val suggestedLoserId: String? = null) : AppScreen
     data class Rules(val gameId: GameId) : AppScreen
@@ -57,6 +60,8 @@ sealed interface GeminiStatus {
 data class PatooghUiState(
     val screen: AppScreen = AppScreen.Home,
     val players: List<Player> = emptyList(),
+    val groups: List<SavedGroup> = emptyList(),
+    val activeGroupId: String = "",
     val settings: AppSettings = AppSettings(),
     val naqqalLine: String = NaqqalComments.pickHomeGreeting(),
     val geminiStatus: GeminiStatus = GeminiStatus.Idle,
@@ -65,6 +70,7 @@ data class PatooghUiState(
     val freshCrazyCategories: List<String>? = null,
     val freshCrazyCount: Int = 0,
     val matchHistory: List<MatchRecord> = emptyList(),
+    val customPack: CustomCardPack = CustomCardPack(),
 )
 
 class PatooghViewModel(application: Application) : AndroidViewModel(application) {
@@ -72,25 +78,56 @@ class PatooghViewModel(application: Application) : AndroidViewModel(application)
     val sound = SoundEngine(application)
     private val gemini = GeminiCardGenerator()
 
-    // Session-scoped no-repeat decks
-    val locationsDeck = DeckManager(LocationsBank.items)
-    val taarofDeck = DeckManager(TaarofBank.items)
-    val proverbsDeck = DeckManager(ProverbsBank.items)
+    private val customShahnameh = storage.loadCustomShahnamehPrompts().toMutableList()
+    private val customTaarof = storage.loadCustomTaarof().toMutableList()
+    private val customProverbs = storage.loadCustomProverbs().toMutableList()
+    private val customLocations = storage.loadCustomLocations().toMutableList()
+    private val customHaftSang = storage.loadCustomHaftSang().toMutableList()
+    private val customTwentyQ = storage.loadCustomTwentyQ().toMutableList()
+    private val savedCrazyCats = storage.loadCustomCrazyCategories()
+
+    private val initialGroups: List<SavedGroup> = storage.loadSavedGroups()
+    private val initialActiveGroup: SavedGroup = run {
+        val savedId = storage.loadActiveGroupId()
+        initialGroups.firstOrNull { it.id == savedId } ?: initialGroups.first()
+    }
+
+    // Session-scoped no-repeat decks (seeded with persisted custom cards)
+    val locationsDeck = DeckManager(LocationsBank.items + customLocations)
+    val taarofDeck = DeckManager(TaarofBank.items + customTaarof)
+    val proverbsDeck = DeckManager(ProverbsBank.items + customProverbs)
     val naqqaliWordsDeck = DeckManager(NaqqaliBank.words)
     val naqqaliOpeningsDeck = DeckManager(NaqqaliBank.openingLines)
     val hafezDeck = DeckManager(HafezBank.items)
     val penaltiesDeck = DeckManager(PenaltiesBank.items)
     val lettersDeck = DeckManager(EsmFamilBank.letters)
-    val haftSangDeck = DeckManager(HaftSangBank.items)
+    val haftSangDeck = DeckManager(HaftSangBank.items + customHaftSang)
     val haftSangTwistsDeck = DeckManager(HaftSangBank.twists)
-    val twentyQDeck = DeckManager(TraditionalGamesBank.twentyQItems)
+    val twentyQDeck = DeckManager(TraditionalGamesBank.twentyQItems + customTwentyQ)
     val chistanDeck = DeckManager(TraditionalGamesBank.chistanItems)
+
+    private fun buildCustomPack() = CustomCardPack(
+        shahnamehPrompts = customShahnameh.toList(),
+        proverbs = customProverbs.toList(),
+        haftSangCards = customHaftSang.toList(),
+        taarofCards = customTaarof.toList(),
+        locations = customLocations.toList(),
+    )
+
+    private fun countAllCustomCards() =
+        customShahnameh.size + customTaarof.size + customProverbs.size +
+            customLocations.size + customHaftSang.size + customTwentyQ.size
 
     private val _uiState = MutableStateFlow(
         PatooghUiState(
-            players = storage.loadPlayers(),
+            players = initialActiveGroup.players,
+            groups = initialGroups,
+            activeGroupId = initialActiveGroup.id,
             settings = storage.loadSettings(),
-            matchHistory = storage.loadMatchHistory(),
+            matchHistory = initialActiveGroup.matchHistory,
+            freshCrazyCategories = savedCrazyCats.takeIf { it.size >= 3 },
+            freshCardCount = countAllCustomCards(),
+            customPack = buildCustomPack(),
         )
     )
     val uiState: StateFlow<PatooghUiState> = _uiState.asStateFlow()
@@ -173,6 +210,112 @@ class PatooghViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    private fun persistActiveGroupPlayers(state: PatooghUiState, updatedPlayers: List<Player>): List<SavedGroup> {
+        storage.savePlayers(updatedPlayers)
+        val updatedGroups = state.groups.map { g ->
+            if (g.id == state.activeGroupId) g.copy(players = updatedPlayers) else g
+        }
+        storage.saveSavedGroups(updatedGroups)
+        return updatedGroups
+    }
+
+    private fun persistActiveGroupHistory(state: PatooghUiState, updatedHistory: List<MatchRecord>): List<SavedGroup> {
+        storage.saveMatchHistory(updatedHistory)
+        val updatedGroups = state.groups.map { g ->
+            if (g.id == state.activeGroupId) g.copy(matchHistory = updatedHistory) else g
+        }
+        storage.saveSavedGroups(updatedGroups)
+        return updatedGroups
+    }
+
+    fun switchGroup(groupId: String) {
+        sound.playTombak()
+        _uiState.update { state ->
+            val target = state.groups.firstOrNull { it.id == groupId } ?: return@update state
+            storage.saveActiveGroupId(target.id)
+            storage.savePlayers(target.players)
+            storage.saveMatchHistory(target.matchHistory)
+            state.copy(
+                activeGroupId = target.id,
+                players = target.players,
+                matchHistory = target.matchHistory,
+                naqqalLine = "وارد جمع «${target.name}» شدید!",
+            )
+        }
+    }
+
+    fun createGroup(name: String, copyCurrentNames: Boolean = false) {
+        val trimmed = name.trim()
+        if (trimmed.isEmpty()) return
+        sound.playWin()
+        _uiState.update { state ->
+            val newPlayers = if (copyCurrentNames && state.players.isNotEmpty()) {
+                state.players.map { it.copy(id = UUID.randomUUID().toString(), score = 0) }
+            } else {
+                listOf(
+                    Player(id = UUID.randomUUID().toString(), name = "سارا", avatar = "🌹", score = 0),
+                    Player(id = UUID.randomUUID().toString(), name = "امیر", avatar = "🫖", score = 0),
+                    Player(id = UUID.randomUUID().toString(), name = "نیما", avatar = "🍉", score = 0),
+                    Player(id = UUID.randomUUID().toString(), name = "مینا", avatar = "🧿", score = 0),
+                )
+            }
+            val newGroup = SavedGroup(
+                id = UUID.randomUUID().toString(),
+                name = trimmed,
+                players = newPlayers,
+                matchHistory = emptyList(),
+            )
+            val updatedGroups = (state.groups + newGroup).take(20)
+            storage.saveSavedGroups(updatedGroups)
+            storage.saveActiveGroupId(newGroup.id)
+            storage.savePlayers(newPlayers)
+            storage.saveMatchHistory(emptyList())
+            state.copy(
+                groups = updatedGroups,
+                activeGroupId = newGroup.id,
+                players = newPlayers,
+                matchHistory = emptyList(),
+                naqqalLine = "جمع تازه «$trimmed» ساخته شد!",
+            )
+        }
+    }
+
+    fun renameActiveGroup(newName: String) {
+        val trimmed = newName.trim()
+        if (trimmed.isEmpty()) return
+        sound.playTick()
+        _uiState.update { state ->
+            val updatedGroups = state.groups.map { g ->
+                if (g.id == state.activeGroupId) g.copy(name = trimmed) else g
+            }
+            storage.saveSavedGroups(updatedGroups)
+            state.copy(groups = updatedGroups)
+        }
+    }
+
+    fun deleteGroup(groupId: String) {
+        sound.playTick()
+        _uiState.update { state ->
+            if (state.groups.size <= 1) return@update state
+            val updatedGroups = state.groups.filterNot { it.id == groupId }
+            val nextActive = if (state.activeGroupId == groupId) {
+                updatedGroups.first()
+            } else {
+                updatedGroups.firstOrNull { it.id == state.activeGroupId } ?: updatedGroups.first()
+            }
+            storage.saveSavedGroups(updatedGroups)
+            storage.saveActiveGroupId(nextActive.id)
+            storage.savePlayers(nextActive.players)
+            storage.saveMatchHistory(nextActive.matchHistory)
+            state.copy(
+                groups = updatedGroups,
+                activeGroupId = nextActive.id,
+                players = nextActive.players,
+                matchHistory = nextActive.matchHistory,
+            )
+        }
+    }
+
     fun addPlayer(name: String, avatar: String) {
         val trimmed = name.trim()
         if (trimmed.isEmpty()) return
@@ -184,9 +327,9 @@ class PatooghViewModel(application: Application) : AndroidViewModel(application)
                 avatar = avatar.ifBlank { AVAILABLE_AVATARS[state.players.size % AVAILABLE_AVATARS.size] },
                 score = 0,
             )
-            storage.savePlayers(updated)
+            val groups = persistActiveGroupPlayers(state, updated)
             sound.playTombak()
-            state.copy(players = updated)
+            state.copy(players = updated, groups = groups)
         }
     }
 
@@ -194,9 +337,9 @@ class PatooghViewModel(application: Application) : AndroidViewModel(application)
         _uiState.update { state ->
             if (state.players.size <= 2) return@update state
             val updated = state.players.filterNot { it.id == playerId }
-            storage.savePlayers(updated)
+            val groups = persistActiveGroupPlayers(state, updated)
             sound.playTick()
-            state.copy(players = updated)
+            state.copy(players = updated, groups = groups)
         }
     }
 
@@ -205,9 +348,9 @@ class PatooghViewModel(application: Application) : AndroidViewModel(application)
             val updated = state.players.map {
                 if (it.id == playerId) it.copy(avatar = avatar) else it
             }
-            storage.savePlayers(updated)
+            val groups = persistActiveGroupPlayers(state, updated)
             sound.playTick()
-            state.copy(players = updated)
+            state.copy(players = updated, groups = groups)
         }
     }
 
@@ -216,8 +359,8 @@ class PatooghViewModel(application: Application) : AndroidViewModel(application)
             val updated = state.players.map {
                 if (it.id == playerId) it.copy(score = (it.score + delta).coerceAtLeast(0)) else it
             }
-            storage.savePlayers(updated)
-            state.copy(players = updated)
+            val groups = persistActiveGroupPlayers(state, updated)
+            state.copy(players = updated, groups = groups)
         }
     }
 
@@ -228,8 +371,8 @@ class PatooghViewModel(application: Application) : AndroidViewModel(application)
                 val d = deltas[p.id] ?: 0
                 if (d == 0) p else p.copy(score = (p.score + d).coerceAtLeast(0))
             }
-            storage.savePlayers(updated)
-            state.copy(players = updated)
+            val groups = persistActiveGroupPlayers(state, updated)
+            state.copy(players = updated, groups = groups)
         }
     }
 
@@ -237,8 +380,8 @@ class PatooghViewModel(application: Application) : AndroidViewModel(application)
         sound.playTick()
         _uiState.update { state ->
             val updated = state.players.map { it.copy(score = 0) }
-            storage.savePlayers(updated)
-            state.copy(players = updated, naqqalLine = "صفحه امتیازها پاک شد! رقابت از صفر شروع شد!")
+            val groups = persistActiveGroupPlayers(state, updated)
+            state.copy(players = updated, groups = groups, naqqalLine = "صفحه امتیازها پاک شد! رقابت از صفر شروع شد!")
         }
     }
 
@@ -254,15 +397,16 @@ class PatooghViewModel(application: Application) : AndroidViewModel(application)
                 GameId.TAAROF_BATTLE -> {
                     when (val res = gemini.generateTaarofScenario()) {
                         is AiCardResult.Success -> {
-                            taarofDeck.addFreshCard(
-                                TaarofScenario(res.data.title, res.data.scenario, res.data.opener),
-                                toFront = true
-                            )
+                            val card = TaarofScenario(res.data.title, res.data.scenario, res.data.opener)
+                            taarofDeck.addFreshCard(card, toFront = true)
+                            customTaarof.add(card)
+                            storage.saveCustomTaarof(customTaarof)
                             sound.playWin()
                             _uiState.update {
                                 it.copy(
-                                    geminiStatus = GeminiStatus.Success("کارت تازه «${res.data.title}» به ابتدای دسته اضافه شد!"),
-                                    freshCardCount = it.freshCardCount + 1,
+                                    geminiStatus = GeminiStatus.Success("کارت تازه «${res.data.title}» ذخیره و به ابتدای دسته اضافه شد!"),
+                                    freshCardCount = countAllCustomCards(),
+                                    customPack = buildCustomPack(),
                                 )
                             }
                         }
@@ -275,11 +419,14 @@ class PatooghViewModel(application: Application) : AndroidViewModel(application)
                     when (val res = gemini.generateProverb(proverbsDeck.allItems())) {
                         is AiCardResult.Success -> {
                             proverbsDeck.addFreshCard(res.data, toFront = true)
+                            customProverbs.add(res.data)
+                            storage.saveCustomProverbs(customProverbs)
                             sound.playWin()
                             _uiState.update {
                                 it.copy(
-                                    geminiStatus = GeminiStatus.Success("ضرب‌المثل تازه «${res.data}» اضافه شد!"),
-                                    freshCardCount = it.freshCardCount + 1,
+                                    geminiStatus = GeminiStatus.Success("ضرب‌المثل تازه «${res.data}» ذخیره و اضافه شد!"),
+                                    freshCardCount = countAllCustomCards(),
+                                    customPack = buildCustomPack(),
                                 )
                             }
                         }
@@ -291,15 +438,16 @@ class PatooghViewModel(application: Application) : AndroidViewModel(application)
                 GameId.UNINVITED_GUEST -> {
                     when (val res = gemini.generateLocation()) {
                         is AiCardResult.Success -> {
-                            locationsDeck.addFreshCard(
-                                LocationItem(res.data.name, res.data.hints),
-                                toFront = true
-                            )
+                            val card = LocationItem(res.data.name, res.data.hints)
+                            locationsDeck.addFreshCard(card, toFront = true)
+                            customLocations.add(card)
+                            storage.saveCustomLocations(customLocations)
                             sound.playWin()
                             _uiState.update {
                                 it.copy(
-                                    geminiStatus = GeminiStatus.Success("مکان تازه «${res.data.name}» اضافه شد!"),
-                                    freshCardCount = it.freshCardCount + 1,
+                                    geminiStatus = GeminiStatus.Success("مکان تازه «${res.data.name}» ذخیره و اضافه شد!"),
+                                    freshCardCount = countAllCustomCards(),
+                                    customPack = buildCustomPack(),
                                 )
                             }
                         }
@@ -311,20 +459,21 @@ class PatooghViewModel(application: Application) : AndroidViewModel(application)
                 GameId.HAFT_SANG -> {
                     when (val res = gemini.generateHaftSangCard()) {
                         is AiCardResult.Success -> {
-                            haftSangDeck.addFreshCard(
-                                HaftSangCard(
-                                    phrase = res.data.phrase,
-                                    category = res.data.category,
-                                    difficulty = res.data.difficulty.coerceIn(1, 3),
-                                    tabooWords = res.data.tabooWords,
-                                ),
-                                toFront = true,
+                            val card = HaftSangCard(
+                                phrase = res.data.phrase,
+                                category = res.data.category,
+                                difficulty = res.data.difficulty.coerceIn(1, 3),
+                                tabooWords = res.data.tabooWords,
                             )
+                            haftSangDeck.addFreshCard(card, toFront = true)
+                            customHaftSang.add(card)
+                            storage.saveCustomHaftSang(customHaftSang)
                             sound.playWin()
                             _uiState.update {
                                 it.copy(
-                                    geminiStatus = GeminiStatus.Success("کارت هفت‌سنگ تازه «${res.data.phrase}» اضافه شد!"),
-                                    freshCardCount = it.freshCardCount + 1,
+                                    geminiStatus = GeminiStatus.Success("کارت هفت‌سنگ تازه «${res.data.phrase}» ذخیره و اضافه شد!"),
+                                    freshCardCount = countAllCustomCards(),
+                                    customPack = buildCustomPack(),
                                 )
                             }
                         }
@@ -336,19 +485,19 @@ class PatooghViewModel(application: Application) : AndroidViewModel(application)
                 GameId.TWENTY_QUESTIONS -> {
                     when (val res = gemini.generateTwentyQItem()) {
                         is AiCardResult.Success -> {
-                            twentyQDeck.addFreshCard(
-                                TwentyQItem(
-                                    answer = res.data.answer,
-                                    category = res.data.category,
-                                    hints = res.data.hints,
-                                ),
-                                toFront = true,
+                            val card = TwentyQItem(
+                                answer = res.data.answer,
+                                category = res.data.category,
+                                hints = res.data.hints,
                             )
+                            twentyQDeck.addFreshCard(card, toFront = true)
+                            customTwentyQ.add(card)
+                            storage.saveCustomTwentyQ(customTwentyQ)
                             sound.playWin()
                             _uiState.update {
                                 it.copy(
-                                    geminiStatus = GeminiStatus.Success("کارت بیست‌سؤالی تازه اضافه شد! (مخفی نگهش داشتیم تا لو نره 😉)"),
-                                    freshCardCount = it.freshCardCount + 1,
+                                    geminiStatus = GeminiStatus.Success("کارت بیست‌سؤالی تازه ذخیره شد! (مخفی نگهش داشتیم تا لو نره 😉)"),
+                                    freshCardCount = countAllCustomCards(),
                                 )
                             }
                         }
@@ -390,10 +539,11 @@ class PatooghViewModel(application: Application) : AndroidViewModel(application)
             _uiState.update { it.copy(geminiStatus = GeminiStatus.Loading) }
             when (val res = gemini.generateCrazyCategories()) {
                 is AiCardResult.Success -> {
+                    storage.saveCustomCrazyCategories(res.data)
                     sound.playWin()
                     _uiState.update {
                         it.copy(
-                            geminiStatus = GeminiStatus.Success("۳ دسته‌ی دیوانه‌ی تازه با Gemini ساخته شد!"),
+                            geminiStatus = GeminiStatus.Success("۳ دسته‌ی دیوانه‌ی تازه ذخیره شد!"),
                             freshCrazyCategories = res.data,
                             freshCrazyCount = it.freshCrazyCount + 1,
                         )
@@ -406,6 +556,174 @@ class PatooghViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    private fun refreshCustomCardsState() {
+        _uiState.update {
+            it.copy(
+                freshCardCount = countAllCustomCards(),
+                customPack = buildCustomPack(),
+            )
+        }
+    }
+
+    fun addCustomShahnamehPrompt(text: String) {
+        val cleaned = text.trim()
+        if (cleaned.isEmpty() || customShahnameh.contains(cleaned)) return
+        customShahnameh.add(cleaned)
+        storage.saveCustomShahnamehPrompts(customShahnameh)
+        sound.playWin()
+        refreshCustomCardsState()
+    }
+
+    fun removeCustomShahnamehPrompt(text: String) {
+        if (customShahnameh.remove(text)) {
+            storage.saveCustomShahnamehPrompts(customShahnameh)
+            sound.playTick()
+            refreshCustomCardsState()
+        }
+    }
+
+    fun addCustomProverb(text: String) {
+        val cleaned = text.trim()
+        if (cleaned.isEmpty() || customProverbs.contains(cleaned)) return
+        customProverbs.add(cleaned)
+        proverbsDeck.addFreshCard(cleaned, toFront = true)
+        storage.saveCustomProverbs(customProverbs)
+        sound.playWin()
+        refreshCustomCardsState()
+    }
+
+    fun removeCustomProverb(text: String) {
+        if (customProverbs.remove(text)) {
+            proverbsDeck.removeCard(text)
+            storage.saveCustomProverbs(customProverbs)
+            sound.playTick()
+            refreshCustomCardsState()
+        }
+    }
+
+    fun addCustomHaftSang(card: HaftSangCard) {
+        val phrase = card.phrase.trim()
+        if (phrase.isEmpty() || customHaftSang.any { it.phrase == phrase }) return
+        val normalized = card.copy(
+            phrase = phrase,
+            category = card.category.trim().ifEmpty { "موقعیت" },
+            difficulty = card.difficulty.coerceIn(1, 3),
+            tabooWords = card.tabooWords.map { it.trim() }.filter { it.isNotEmpty() }.take(3),
+        )
+        customHaftSang.add(normalized)
+        haftSangDeck.addFreshCard(normalized, toFront = true)
+        storage.saveCustomHaftSang(customHaftSang)
+        sound.playWin()
+        refreshCustomCardsState()
+    }
+
+    fun removeCustomHaftSang(card: HaftSangCard) {
+        if (customHaftSang.remove(card)) {
+            haftSangDeck.removeCard(card)
+            storage.saveCustomHaftSang(customHaftSang)
+            sound.playTick()
+            refreshCustomCardsState()
+        }
+    }
+
+    fun addCustomTaarof(card: TaarofScenario) {
+        val title = card.title.trim()
+        val scenario = card.scenario.trim()
+        if (title.isEmpty() || scenario.isEmpty() || customTaarof.any { it.title == title }) return
+        val normalized = TaarofScenario(title, scenario, card.opener.trim())
+        customTaarof.add(normalized)
+        taarofDeck.addFreshCard(normalized, toFront = true)
+        storage.saveCustomTaarof(customTaarof)
+        sound.playWin()
+        refreshCustomCardsState()
+    }
+
+    fun removeCustomTaarof(card: TaarofScenario) {
+        if (customTaarof.remove(card)) {
+            taarofDeck.removeCard(card)
+            storage.saveCustomTaarof(customTaarof)
+            sound.playTick()
+            refreshCustomCardsState()
+        }
+    }
+
+    fun addCustomLocation(card: LocationItem) {
+        val name = card.name.trim()
+        if (name.isEmpty() || customLocations.any { it.name == name }) return
+        val normalized = LocationItem(name, card.hints.map { it.trim() }.filter { it.isNotEmpty() }.take(3))
+        customLocations.add(normalized)
+        locationsDeck.addFreshCard(normalized, toFront = true)
+        storage.saveCustomLocations(customLocations)
+        sound.playWin()
+        refreshCustomCardsState()
+    }
+
+    fun removeCustomLocation(card: LocationItem) {
+        if (customLocations.remove(card)) {
+            locationsDeck.removeCard(card)
+            storage.saveCustomLocations(customLocations)
+            sound.playTick()
+            refreshCustomCardsState()
+        }
+    }
+
+    fun importCustomPack(pack: CustomCardPack): Int {
+        var added = 0
+        pack.shahnamehPrompts.forEach { p ->
+            val cleaned = p.trim()
+            if (cleaned.isNotEmpty() && !customShahnameh.contains(cleaned)) {
+                customShahnameh.add(cleaned)
+                added++
+            }
+        }
+        pack.proverbs.forEach { p ->
+            val cleaned = p.trim()
+            if (cleaned.isNotEmpty() && !customProverbs.contains(cleaned)) {
+                customProverbs.add(cleaned)
+                proverbsDeck.addFreshCard(cleaned, toFront = true)
+                added++
+            }
+        }
+        pack.haftSangCards.forEach { c ->
+            val phrase = c.phrase.trim()
+            if (phrase.isNotEmpty() && customHaftSang.none { it.phrase == phrase }) {
+                val norm = c.copy(phrase = phrase, tabooWords = c.tabooWords.take(3))
+                customHaftSang.add(norm)
+                haftSangDeck.addFreshCard(norm, toFront = true)
+                added++
+            }
+        }
+        pack.taarofCards.forEach { c ->
+            val title = c.title.trim()
+            val scenario = c.scenario.trim()
+            if (title.isNotEmpty() && scenario.isNotEmpty() && customTaarof.none { it.title == title }) {
+                val norm = TaarofScenario(title, scenario, c.opener.trim())
+                customTaarof.add(norm)
+                taarofDeck.addFreshCard(norm, toFront = true)
+                added++
+            }
+        }
+        pack.locations.forEach { l ->
+            val name = l.name.trim()
+            if (name.isNotEmpty() && customLocations.none { it.name == name }) {
+                val norm = LocationItem(name, l.hints.take(3))
+                customLocations.add(norm)
+                locationsDeck.addFreshCard(norm, toFront = true)
+                added++
+            }
+        }
+        if (added > 0) {
+            storage.saveCustomShahnamehPrompts(customShahnameh)
+            storage.saveCustomProverbs(customProverbs)
+            storage.saveCustomHaftSang(customHaftSang)
+            storage.saveCustomTaarof(customTaarof)
+            storage.saveCustomLocations(customLocations)
+            sound.playWin()
+            refreshCustomCardsState()
+        }
+        return added
+    }
+
     fun recordMatch(gameTitle: String, winnerLabel: String, scoreSummary: String) {
         val rec = MatchRecord(
             id = UUID.randomUUID().toString(),
@@ -416,15 +734,17 @@ class PatooghViewModel(application: Application) : AndroidViewModel(application)
         )
         _uiState.update { state ->
             val updated = (listOf(rec) + state.matchHistory).take(20)
-            storage.saveMatchHistory(updated)
-            state.copy(matchHistory = updated)
+            val groups = persistActiveGroupHistory(state, updated)
+            state.copy(matchHistory = updated, groups = groups)
         }
     }
 
     fun clearMatchHistory() {
         sound.playTick()
-        storage.saveMatchHistory(emptyList())
-        _uiState.update { it.copy(matchHistory = emptyList()) }
+        _uiState.update { state ->
+            val groups = persistActiveGroupHistory(state, emptyList())
+            state.copy(matchHistory = emptyList(), groups = groups)
+        }
     }
 
     fun getAllPenalties(): List<PenaltyItem> = PenaltiesBank.items

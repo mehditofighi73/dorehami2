@@ -22,6 +22,19 @@ enum class GameId(
     val isAppendix: Boolean = false,
     val isFeatured: Boolean = false,
 ) {
+    SHAHNAMEH_TONIGHT(
+        title = "شاهنامه‌ی امشب",
+        subtitle = "این خاطره مال کیست؟ • آفلاین و محرمانه",
+        emoji = "📜",
+        minPlayers = 2,
+        ruleLines = listOf(
+            "اول شب گوشی دست‌به‌دست می‌شود و هر نفر مخفیانه به ۲ سؤال کوتاه جواب می‌دهد (با دکمه‌ی رد کردن سؤال!).",
+            "هر جواب به‌عنوان یک «فصل» پخش می‌شود و جمع حدس می‌زند خاطره مال کیست؛ لقب‌ها زنده عوض می‌شوند!",
+            "آخر شب «طومار امشب» با قهرمان و رسواترین لحظه ساخته می‌شود و جواب‌ها با یک لمس از گوشی پاک می‌شوند."
+        ),
+        accentHex = 0xFFF59E0B,
+        isFeatured = true,
+    ),
     HAFT_SANG(
         title = "هفت‌سنگِ پیشرفته",
         subtitle = "پانتومیم + تابو + امتیاز گروهی",
@@ -175,6 +188,13 @@ data class MatchRecord(
     val timestampMs: Long,
 )
 
+data class SavedGroup(
+    val id: String,
+    val name: String,
+    val players: List<Player>,
+    val matchHistory: List<MatchRecord> = emptyList(),
+)
+
 data class LocationItem(
     val name: String,
     val hints: List<String>,
@@ -228,6 +248,11 @@ class DeckManager<T>(initialItems: List<T>) {
     fun addFreshCard(item: T, toFront: Boolean = true) {
         masterItems.add(item)
         if (toFront) remaining.add(0, item) else remaining.add(item)
+    }
+
+    fun removeCard(item: T) {
+        masterItems.remove(item)
+        remaining.remove(item)
     }
 
     fun allItems(): List<T> = masterItems.toList()

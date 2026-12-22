@@ -22,6 +22,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Casino
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -76,6 +78,7 @@ fun TaarofBattleGame(
     onToggleTheme: () -> Unit,
     onToggleSound: () -> Unit,
     onAddScore: (String, Int) -> Unit,
+    onRecordMatch: (gameTitle: String, winnerLabel: String, scoreSummary: String) -> Unit,
     onOpenPenaltyWheel: (String?) -> Unit,
 ) {
     BackHandler { onBack() }
@@ -103,6 +106,7 @@ fun TaarofBattleGame(
 
     var activePlayer by remember(roundSeed) { mutableIntStateOf(1) } // 1 or 2
     var turnSeconds by remember(roundSeed) { mutableIntStateOf(4) }
+    var isPaused by remember(roundSeed) { mutableStateOf(false) }
     var volleyCount by remember(roundSeed) { mutableIntStateOf(0) }
     var meterValue by remember(roundSeed) { mutableFloatStateOf(0.5f) } // 0 = p2 leads, 1 = p1 leads
     val animatedMeter by animateFloatAsState(meterValue, animationSpec = spring(), label = "meter")
@@ -110,8 +114,8 @@ fun TaarofBattleGame(
     var loserId by remember(roundSeed) { mutableStateOf<String?>(null) }
     var reasonText by remember(roundSeed) { mutableStateOf("") }
 
-    LaunchedEffect(phase, activePlayer, turnSeconds) {
-        if (phase == TaarofPhase.BATTLE && turnSeconds > 0) {
+    LaunchedEffect(phase, isPaused, activePlayer, turnSeconds) {
+        if (phase == TaarofPhase.BATTLE && !isPaused && turnSeconds > 0) {
             delay(1000L)
             turnSeconds--
             if (turnSeconds == 0) {
@@ -122,6 +126,11 @@ fun TaarofBattleGame(
                 loserId = loser.id
                 reasonText = "${loser.name} بیشتر از ۴ ثانیه مکث کرد و تعارف رو باخت!"
                 onAddScore(winner.id, 6)
+                onRecordMatch(
+                    "نبرد تعارف",
+                    winner.name,
+                    "«${scenario.title}» • ${volleyCount.toFa()} پاس‌کاری (+۶)",
+                )
                 phase = TaarofPhase.RESULT
             } else {
                 sound.playTick()
@@ -257,17 +266,39 @@ fun TaarofBattleGame(
                         style = MaterialTheme.typography.headlineLarge,
                         color = if (activePlayer == 1) palette.primaryLight else palette.secondaryLight,
                     )
-                    Surface(
-                        shape = RoundedCornerShape(50.dp),
-                        color = if (turnSeconds <= 2) palette.danger.copy(alpha = 0.35f) else palette.surface,
-                        border = BorderStroke(2.dp, if (turnSeconds <= 2) palette.dangerLight else accent),
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Text(
-                            text = "${turnSeconds.toFa()} ثانیه",
-                            style = MaterialTheme.typography.displayMedium,
-                            color = if (turnSeconds <= 2) palette.dangerLight else palette.primaryLight,
-                            modifier = Modifier.padding(horizontal = 28.dp, vertical = 10.dp),
-                        )
+                        Surface(
+                            shape = RoundedCornerShape(50.dp),
+                            color = if (turnSeconds <= 2) palette.danger.copy(alpha = 0.35f) else palette.surface,
+                            border = BorderStroke(2.dp, if (turnSeconds <= 2) palette.dangerLight else accent),
+                        ) {
+                            Text(
+                                text = "${turnSeconds.toFa()} ثانیه",
+                                style = MaterialTheme.typography.displayMedium,
+                                color = if (turnSeconds <= 2) palette.dangerLight else palette.primaryLight,
+                                modifier = Modifier.padding(horizontal = 24.dp, vertical = 10.dp),
+                            )
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                sound.playTick()
+                                isPaused = !isPaused
+                            },
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier
+                                .height(48.dp)
+                                .testTag("taarof_pause_button"),
+                        ) {
+                            Icon(
+                                imageVector = if (isPaused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
+                                contentDescription = if (isPaused) "ادامه تایمر" else "مکث تایمر",
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text(if (isPaused) "ادامه" else "مکث")
+                        }
                     }
 
                     Text(
@@ -283,6 +314,7 @@ fun TaarofBattleGame(
                             volleyCount++
                             activePlayer = if (activePlayer == 1) 2 else 1
                             turnSeconds = 4
+                            isPaused = false
                         },
                         colors = ButtonDefaults.buttonColors(
                             containerColor = palette.secondary,
@@ -310,6 +342,11 @@ fun TaarofBattleGame(
                                 loserId = loser.id
                                 reasonText = "${loser.name} قبول کرد یا جمله تکراری گفت!"
                                 onAddScore(winner.id, 6)
+                                onRecordMatch(
+                                    "نبرد تعارف",
+                                    winner.name,
+                                    "«${scenario.title}» • ${loser.name} قبول کرد (+۶)",
+                                )
                                 phase = TaarofPhase.RESULT
                             },
                             border = BorderStroke(1.5.dp, palette.dangerLight),
@@ -375,6 +412,11 @@ fun TaarofBattleGame(
                             loserId = loser.id
                             reasonText = "تعارف‌سنج جمع ${winner.name} را استاد تعارفِ این دور اعلام کرد!"
                             onAddScore(winner.id, 7)
+                            onRecordMatch(
+                                "نبرد تعارف",
+                                winner.name,
+                                "«${scenario.title}» • رأی تعارف‌سنج (+۷)",
+                            )
                             phase = TaarofPhase.RESULT
                         },
                         colors = ButtonDefaults.buttonColors(

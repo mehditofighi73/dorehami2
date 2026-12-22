@@ -77,6 +77,7 @@ fun EsmFamilGame(
     onToggleTheme: () -> Unit,
     onToggleSound: () -> Unit,
     onAddScores: (Map<String, Int>) -> Unit,
+    onRecordMatch: (gameTitle: String, winnerLabel: String, scoreSummary: String) -> Unit,
 ) {
     BackHandler { onBack() }
     val palette = PatooghColors.current
@@ -409,6 +410,13 @@ fun EsmFamilGame(
                                 currentScoreIdx++
                             } else {
                                 onAddScores(roundScores.toMap())
+                                val top = players.maxByOrNull { roundScores[it.id] ?: 0 }
+                                val topScore = top?.let { roundScores[it.id] ?: 0 } ?: 0
+                                onRecordMatch(
+                                    "اسم‌وفامیلِ انفجاری",
+                                    top?.name ?: "جمع",
+                                    "حرف «$letter» • امتیاز برتر: ${topScore.toFa()}",
+                                )
                                 sound.playWin()
                                 phase = EsmFamilPhase.RESULT
                             }

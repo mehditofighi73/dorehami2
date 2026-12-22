@@ -70,6 +70,7 @@ fun HafezFalGame(
     onToggleTheme: () -> Unit,
     onToggleSound: () -> Unit,
     onAddScore: (String, Int) -> Unit,
+    onRecordMatch: (gameTitle: String, winnerLabel: String, scoreSummary: String) -> Unit,
 ) {
     BackHandler { onBack() }
     val palette = PatooghColors.current
@@ -300,6 +301,11 @@ fun HafezFalGame(
                                     if (winnerPickedId == null) {
                                         winnerPickedId = interpreter.id
                                         onAddScore(interpreter.id, 5)
+                                        onRecordMatch(
+                                            "فال حافظ",
+                                            interpreter.name,
+                                            "بهترین تعبیر برای فال ${owner.name} (+۵)",
+                                        )
                                         sound.playApplause()
                                     }
                                 },

@@ -20,6 +20,7 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Casino
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material.icons.rounded.SkipNext
@@ -48,6 +49,7 @@ import com.example.GeminiStatus
 import com.example.core.SoundEngine
 import com.example.core.toFa
 import com.example.data.GameId
+import com.example.data.Player
 import com.example.ui.components.HoldToRevealCard
 import com.example.ui.components.PatooghTopBar
 import com.example.ui.components.TimerPill
@@ -59,6 +61,7 @@ private enum class PantoPhase { READY, PLAYING, TURN_END }
 
 @Composable
 fun PantomimeGame(
+    players: List<Player>,
     drawProverb: () -> String,
     geminiStatus: GeminiStatus,
     freshCardCount: Int,
@@ -69,11 +72,16 @@ fun PantomimeGame(
     onBack: () -> Unit,
     onToggleTheme: () -> Unit,
     onToggleSound: () -> Unit,
+    onAddScores: (Map<String, Int>) -> Unit,
+    onRecordMatch: (gameTitle: String, winnerLabel: String, scoreSummary: String) -> Unit,
     onOpenPenaltyWheel: () -> Unit,
 ) {
     BackHandler { onBack() }
     val palette = PatooghColors.current
     val accent = GameId.PANTOMIME.accentColor
+
+    val team1Players = remember(players) { players.filterIndexed { idx, _ -> idx % 2 == 0 } }
+    val team2Players = remember(players) { players.filterIndexed { idx, _ -> idx % 2 == 1 }.ifEmpty { team1Players } }
 
     var team1Score by remember { mutableIntStateOf(0) }
     var team2Score by remember { mutableIntStateOf(0) }
@@ -82,6 +90,7 @@ fun PantomimeGame(
     var currentPhrase by remember { mutableStateOf(drawProverb()) }
     var seenFreshCount by remember { mutableIntStateOf(freshCardCount) }
     var secondsLeft by remember { mutableIntStateOf(60) }
+    var isTimerRunning by remember { mutableStateOf(true) }
     var passesLeft by remember { mutableIntStateOf(2) }
     var lastResult by remember { mutableStateOf("") }
 
@@ -94,13 +103,15 @@ fun PantomimeGame(
         }
     }
 
-    LaunchedEffect(phase, secondsLeft) {
-        if (phase == PantoPhase.PLAYING && secondsLeft > 0) {
+    LaunchedEffect(phase, isTimerRunning, secondsLeft) {
+        if (phase == PantoPhase.PLAYING && isTimerRunning && secondsLeft > 0) {
             delay(1000L)
             secondsLeft--
             if (secondsLeft == 0) {
                 sound.playKettleWhistle()
+                val teamLabel = if (activeTeam == 1) "فیروزه" else "زعفران"
                 lastResult = "زمان تمام شد! ضرب‌المثل «$currentPhrase» بود."
+                onRecordMatch("پانتومیم ضرب‌المثلی", "زمان تمام شد (تیم $teamLabel)", "عبارت: «$currentPhrase»")
                 phase = PantoPhase.TURN_END
             } else if (secondsLeft <= 5) {
                 sound.playTick()
@@ -145,6 +156,15 @@ fun PantomimeGame(
                     ) {
                         Text("تیم فیروزه", style = MaterialTheme.typography.titleMedium, color = palette.secondaryLight)
                         Text(team1Score.toFa(), style = MaterialTheme.typography.displayMedium, color = palette.primaryLight)
+                        if (team1Players.isNotEmpty()) {
+                            Text(
+                                text = team1Players.joinToString("، ") { it.name },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = palette.textSecondary,
+                                textAlign = TextAlign.Center,
+                                maxLines = 1,
+                            )
+                        }
                     }
                 }
                 Surface(
@@ -159,6 +179,15 @@ fun PantomimeGame(
                     ) {
                         Text("تیم زعفران", style = MaterialTheme.typography.titleMedium, color = palette.primaryLight)
                         Text(team2Score.toFa(), style = MaterialTheme.typography.displayMedium, color = palette.dangerLight)
+                        if (team2Players.isNotEmpty()) {
+                            Text(
+                                text = team2Players.joinToString("، ") { it.name },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = palette.textSecondary,
+                                textAlign = TextAlign.Center,
+                                maxLines = 1,
+                            )
+                        }
                     }
                 }
             }
@@ -211,6 +240,7 @@ fun PantomimeGame(
                         onClick = {
                             sound.playTombak()
                             secondsLeft = 60
+                            isTimerRunning = true
                             passesLeft = 2
                             phase = PantoPhase.PLAYING
                         },
@@ -231,7 +261,29 @@ fun PantomimeGame(
                 }
 
                 PantoPhase.PLAYING -> {
-                    TimerPill(secondsLeft = secondsLeft, urgentThreshold = 10)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        TimerPill(secondsLeft = secondsLeft, urgentThreshold = 10)
+                        OutlinedButton(
+                            onClick = {
+                                sound.playTick()
+                                isTimerRunning = !isTimerRunning
+                            },
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier
+                                .height(48.dp)
+                                .testTag("pantomime_pause_button"),
+                        ) {
+                            Icon(
+                                imageVector = if (isTimerRunning) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                contentDescription = if (isTimerRunning) "مکث تایمر" else "ادامه تایمر",
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text(if (isTimerRunning) "مکث" else "ادامه")
+                        }
+                    }
 
                     HoldToRevealCard(
                         hiddenTitle = "نگه دار تا ضرب‌المثل رو ببینی",
@@ -249,8 +301,18 @@ fun PantomimeGame(
                     Button(
                         onClick = {
                             sound.playApplause()
+                            val winners = if (activeTeam == 1) team1Players else team2Players
+                            val teamName = if (activeTeam == 1) "فیروزه" else "زعفران"
                             if (activeTeam == 1) team1Score += 10 else team2Score += 10
-                            lastResult = "ای‌ول! «$currentPhrase» درست حدس زده شد! (+۱۰ امتیاز)"
+                            if (winners.isNotEmpty()) {
+                                onAddScores(winners.associate { it.id to 10 })
+                            }
+                            onRecordMatch(
+                                "پانتومیم ضرب‌المثلی",
+                                "تیم $teamName",
+                                "«$currentPhrase» • فیروزه ${team1Score.toFa()} - زعفران ${team2Score.toFa()}",
+                            )
+                            lastResult = "ای‌ول! «$currentPhrase» درست حدس زده شد! (+۱۰ امتیاز به اعضای تیم $teamName)"
                             phase = PantoPhase.TURN_END
                         },
                         colors = ButtonDefaults.buttonColors(
@@ -293,7 +355,9 @@ fun PantomimeGame(
                         OutlinedButton(
                             onClick = {
                                 sound.playBuzz()
+                                val teamName = if (activeTeam == 1) "فیروزه" else "زعفران"
                                 lastResult = "خطا! امتیاز این کارت سوخت. عبارت: «$currentPhrase»"
+                                onRecordMatch("پانتومیم ضرب‌المثلی", "خطا (تیم $teamName)", "عبارت: «$currentPhrase»")
                                 phase = PantoPhase.TURN_END
                             },
                             border = BorderStroke(1.5.dp, palette.dangerLight),
@@ -351,6 +415,7 @@ fun PantomimeGame(
                                 activeTeam = if (activeTeam == 1) 2 else 1
                                 currentPhrase = drawProverb()
                                 secondsLeft = 60
+                                isTimerRunning = true
                                 phase = PantoPhase.READY
                             },
                             colors = ButtonDefaults.buttonColors(

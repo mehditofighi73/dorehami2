@@ -24,6 +24,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Casino
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.material3.AlertDialog
@@ -67,6 +68,8 @@ import com.example.ui.theme.PatooghColors
 @Composable
 fun HomeScreen(
     players: List<Player>,
+    activeGroupName: String = "جمع امشب",
+    customCardCount: Int = 0,
     themeMode: AppThemeMode,
     soundEnabled: Boolean,
     vibrationEnabled: Boolean,
@@ -76,6 +79,7 @@ fun HomeScreen(
     onToggleSound: () -> Unit,
     onToggleVibration: () -> Unit,
     onOpenPlayers: () -> Unit,
+    onOpenCustomCards: () -> Unit,
     onOpenPenaltyWheel: () -> Unit,
     onOpenNightReport: () -> Unit,
     onSelectGame: (GameId) -> Unit,
@@ -332,7 +336,7 @@ fun HomeScreen(
                             }
                             Column {
                                 Text(
-                                    text = "بازیکن‌ها (${players.size.toFa()})",
+                                    text = "$activeGroupName (${players.size.toFa()})",
                                     style = MaterialTheme.typography.titleMedium,
                                     color = palette.textPrimary,
                                     maxLines = 1,
@@ -342,7 +346,7 @@ fun HomeScreen(
                                     text = if (leader != null && leader.score > 0) {
                                         "صدر: ${leader.avatar} ${leader.name}"
                                     } else {
-                                        "ثبت اسم و آواتار"
+                                        "تغییر جمع و بازیکن‌ها"
                                     },
                                     style = MaterialTheme.typography.labelMedium,
                                     color = palette.textSecondary,
@@ -399,6 +403,65 @@ fun HomeScreen(
                 }
             }
 
+            // Custom Card Creator & QR Share Tile
+            item {
+                Surface(
+                    onClick = onOpenCustomCards,
+                    shape = RoundedCornerShape(18.dp),
+                    color = palette.surface,
+                    border = BorderStroke(1.5.dp, palette.primary.copy(alpha = 0.65f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("open_custom_cards_button"),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .background(palette.primary.copy(alpha = 0.2f)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.QrCode2,
+                                contentDescription = "کارت‌سازی و QR",
+                                tint = palette.primaryLight,
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "کارت‌سازی شخصی و QR",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = palette.primaryLight,
+                            )
+                            Text(
+                                text = "ساخت سؤال و کارت آفلاین برای جمع خودتان",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = palette.textSecondary,
+                            )
+                        }
+                        if (customCardCount > 0) {
+                            Surface(
+                                shape = RoundedCornerShape(50.dp),
+                                color = palette.primary.copy(alpha = 0.22f),
+                                border = BorderStroke(1.dp, palette.primaryLight),
+                            ) {
+                                Text(
+                                    text = "${customCardCount.toFa()} کارت",
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = palette.primaryLight,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
             // Section Header
             item {
                 Row(
@@ -419,6 +482,83 @@ fun HomeScreen(
                         style = MaterialTheme.typography.headlineMedium,
                         color = palette.primaryLight,
                     )
+                }
+            }
+
+            // Flagship Hero Banner: Shahnameh Tonight (offline & private memory game)
+            item {
+                val shahnameh = GameId.SHAHNAMEH_TONIGHT
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("game_tile_shahnameh_tonight")
+                        .clickable { onSelectGame(shahnameh) },
+                    shape = RoundedCornerShape(24.dp),
+                    color = palette.surfaceElevated,
+                    border = BorderStroke(2.dp, palette.primary),
+                    shadowElevation = 8.dp,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(
+                                Brush.horizontalGradient(
+                                    listOf(
+                                        shahnameh.accentColor.copy(alpha = 0.3f),
+                                        palette.surfaceElevated,
+                                        palette.secondary.copy(alpha = 0.16f),
+                                    )
+                                )
+                            )
+                            .padding(18.dp),
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(60.dp)
+                                    .clip(RoundedCornerShape(18.dp))
+                                    .background(shahnameh.accentColor.copy(alpha = 0.25f))
+                                    .border(1.5.dp, palette.primaryLight, RoundedCornerShape(18.dp)),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(shahnameh.emoji, fontSize = 32.sp)
+                            }
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Text(
+                                        text = shahnameh.title,
+                                        style = MaterialTheme.typography.headlineMedium,
+                                        color = palette.primaryLight,
+                                    )
+                                    Surface(
+                                        shape = RoundedCornerShape(50.dp),
+                                        color = palette.danger,
+                                    ) {
+                                        Text(
+                                            text = "ویژه",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = palette.textPrimary,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = "این خاطره مال کیست؟ ۲۴ سؤال خانوادگی، طومار آخر شب و بدون اینترنت",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = palette.textSecondary,
+                                )
+                            }
+                        }
+                    }
                 }
             }
 
@@ -493,7 +633,7 @@ fun HomeScreen(
                                     color = palette.primaryLight,
                                 )
                                 Text(
-                                    text = "۲۴ بیت اصیل حافظ با تعبیر خنده‌دار جمع",
+                                    text = "۳۶ بیت اصیل حافظ با تعبیر خنده‌دار جمع",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = palette.textSecondary,
                                 )

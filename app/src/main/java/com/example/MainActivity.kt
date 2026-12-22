@@ -17,8 +17,14 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
@@ -37,9 +43,11 @@ import com.example.ui.games.MosharehGame
 import com.example.ui.games.NaqqaliGame
 import com.example.ui.games.PantomimeGame
 import com.example.ui.games.ShahDozdVazirGame
+import com.example.ui.games.ShahnamehTonightGame
 import com.example.ui.games.TaarofBattleGame
 import com.example.ui.games.TwentyQuestionsGame
 import com.example.ui.games.UninvitedGuestGame
+import com.example.ui.screens.CustomCardsScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.NightReportScreen
 import com.example.ui.screens.PenaltyWheelScreen
@@ -71,6 +79,8 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun PatooghApp(vm: PatooghViewModel) {
     val state by vm.uiState.collectAsStateWithLifecycle()
+    var showExitGameDialog by remember { mutableStateOf(false) }
+    val requestExitGame: () -> Unit = { showExitGameDialog = true }
 
     PatooghTheme(mode = state.settings.themeMode) {
         EslimiBackground {
@@ -85,35 +95,67 @@ private fun PatooghApp(vm: PatooghViewModel) {
                     label = "screen_transition",
                 ) { screen ->
                     when (screen) {
-                        is AppScreen.Home -> HomeScreen(
-                            players = state.players,
-                            themeMode = state.settings.themeMode,
-                            soundEnabled = state.settings.soundEnabled,
-                            vibrationEnabled = state.settings.vibrationEnabled,
-                            naqqalLine = state.naqqalLine,
-                            sound = vm.sound,
-                            onToggleTheme = vm::toggleTheme,
-                            onToggleSound = vm::toggleSound,
-                            onToggleVibration = vm::toggleVibration,
-                            onOpenPlayers = { vm.navigateTo(AppScreen.Players) },
-                            onOpenPenaltyWheel = { vm.navigateTo(AppScreen.PenaltyWheel()) },
-                            onOpenNightReport = { vm.navigateTo(AppScreen.NightReport) },
-                            onSelectGame = { game -> vm.navigateTo(AppScreen.Rules(game)) },
-                        )
+                        is AppScreen.Home -> {
+                            val activeGroupName = state.groups.firstOrNull { it.id == state.activeGroupId }?.name ?: "جمع امشب"
+                            HomeScreen(
+                                players = state.players,
+                                activeGroupName = activeGroupName,
+                                customCardCount = state.customPack.totalCount,
+                                themeMode = state.settings.themeMode,
+                                soundEnabled = state.settings.soundEnabled,
+                                vibrationEnabled = state.settings.vibrationEnabled,
+                                naqqalLine = state.naqqalLine,
+                                sound = vm.sound,
+                                onToggleTheme = vm::toggleTheme,
+                                onToggleSound = vm::toggleSound,
+                                onToggleVibration = vm::toggleVibration,
+                                onOpenPlayers = { vm.navigateTo(AppScreen.Players) },
+                                onOpenCustomCards = { vm.navigateTo(AppScreen.CustomCards) },
+                                onOpenPenaltyWheel = { vm.navigateTo(AppScreen.PenaltyWheel()) },
+                                onOpenNightReport = { vm.navigateTo(AppScreen.NightReport) },
+                                onSelectGame = { game -> vm.navigateTo(AppScreen.Rules(game)) },
+                            )
+                        }
 
                         is AppScreen.Players -> PlayersScreen(
                             players = state.players,
+                            groups = state.groups,
+                            activeGroupId = state.activeGroupId,
                             themeMode = state.settings.themeMode,
                             soundEnabled = state.settings.soundEnabled,
                             onBack = vm::navigateBack,
                             onToggleTheme = vm::toggleTheme,
                             onToggleSound = vm::toggleSound,
+                            onSwitchGroup = vm::switchGroup,
+                            onCreateGroup = vm::createGroup,
+                            onRenameActiveGroup = vm::renameActiveGroup,
+                            onDeleteGroup = vm::deleteGroup,
                             onAddPlayer = vm::addPlayer,
                             onRemovePlayer = vm::removePlayer,
                             onChangeAvatar = vm::updatePlayerAvatar,
                             onAdjustScore = vm::addScore,
                             onAddScores = vm::addScores,
                             onResetScores = vm::resetAllScores,
+                        )
+
+                        is AppScreen.CustomCards -> CustomCardsScreen(
+                            pack = state.customPack,
+                            themeMode = state.settings.themeMode,
+                            soundEnabled = state.settings.soundEnabled,
+                            onBack = vm::navigateBack,
+                            onToggleTheme = vm::toggleTheme,
+                            onToggleSound = vm::toggleSound,
+                            onAddShahnameh = vm::addCustomShahnamehPrompt,
+                            onRemoveShahnameh = vm::removeCustomShahnamehPrompt,
+                            onAddProverb = vm::addCustomProverb,
+                            onRemoveProverb = vm::removeCustomProverb,
+                            onAddHaftSang = vm::addCustomHaftSang,
+                            onRemoveHaftSang = vm::removeCustomHaftSang,
+                            onAddTaarof = vm::addCustomTaarof,
+                            onRemoveTaarof = vm::removeCustomTaarof,
+                            onAddLocation = vm::addCustomLocation,
+                            onRemoveLocation = vm::removeCustomLocation,
+                            onImportPack = vm::importCustomPack,
                         )
 
                         is AppScreen.NightReport -> NightReportScreen(
@@ -178,12 +220,25 @@ private fun PatooghApp(vm: PatooghViewModel) {
                         }
 
                         is AppScreen.Playing -> when (screen.gameId) {
+                            GameId.SHAHNAMEH_TONIGHT -> ShahnamehTonightGame(
+                                players = state.players,
+                                extraPrompts = state.customPack.shahnamehPrompts,
+                                sound = vm.sound,
+                                themeMode = state.settings.themeMode,
+                                soundEnabled = state.settings.soundEnabled,
+                                onBack = requestExitGame,
+                                onToggleTheme = vm::toggleTheme,
+                                onToggleSound = vm::toggleSound,
+                                onAddScores = vm::addScores,
+                                onRecordMatch = vm::recordMatch,
+                            )
+
                             GameId.GOL_YA_POOCH -> GolYaPoochGame(
                                 players = state.players,
                                 sound = vm.sound,
                                 themeMode = state.settings.themeMode,
                                 soundEnabled = state.settings.soundEnabled,
-                                onBack = vm::navigateBack,
+                                onBack = requestExitGame,
                                 onToggleTheme = vm::toggleTheme,
                                 onToggleSound = vm::toggleSound,
                                 onAddScores = vm::addScores,
@@ -196,7 +251,7 @@ private fun PatooghApp(vm: PatooghViewModel) {
                                 sound = vm.sound,
                                 themeMode = state.settings.themeMode,
                                 soundEnabled = state.settings.soundEnabled,
-                                onBack = vm::navigateBack,
+                                onBack = requestExitGame,
                                 onToggleTheme = vm::toggleTheme,
                                 onToggleSound = vm::toggleSound,
                                 onAddScores = vm::addScores,
@@ -214,7 +269,7 @@ private fun PatooghApp(vm: PatooghViewModel) {
                                 sound = vm.sound,
                                 themeMode = state.settings.themeMode,
                                 soundEnabled = state.settings.soundEnabled,
-                                onBack = vm::navigateBack,
+                                onBack = requestExitGame,
                                 onToggleTheme = vm::toggleTheme,
                                 onToggleSound = vm::toggleSound,
                                 onAddScore = vm::addScore,
@@ -231,7 +286,7 @@ private fun PatooghApp(vm: PatooghViewModel) {
                                 sound = vm.sound,
                                 themeMode = state.settings.themeMode,
                                 soundEnabled = state.settings.soundEnabled,
-                                onBack = vm::navigateBack,
+                                onBack = requestExitGame,
                                 onToggleTheme = vm::toggleTheme,
                                 onToggleSound = vm::toggleSound,
                                 onAddScores = vm::addScores,
@@ -245,10 +300,11 @@ private fun PatooghApp(vm: PatooghViewModel) {
                                 sound = vm.sound,
                                 themeMode = state.settings.themeMode,
                                 soundEnabled = state.settings.soundEnabled,
-                                onBack = vm::navigateBack,
+                                onBack = requestExitGame,
                                 onToggleTheme = vm::toggleTheme,
                                 onToggleSound = vm::toggleSound,
                                 onAddScores = vm::addScores,
+                                onRecordMatch = vm::recordMatch,
                                 onOpenPenaltyWheel = { loserId -> vm.navigateTo(AppScreen.PenaltyWheel(loserId)) },
                             )
 
@@ -261,20 +317,24 @@ private fun PatooghApp(vm: PatooghViewModel) {
                                 sound = vm.sound,
                                 themeMode = state.settings.themeMode,
                                 soundEnabled = state.settings.soundEnabled,
-                                onBack = vm::navigateBack,
+                                onBack = requestExitGame,
                                 onToggleTheme = vm::toggleTheme,
                                 onToggleSound = vm::toggleSound,
                                 onAddScore = vm::addScore,
+                                onRecordMatch = vm::recordMatch,
                                 onOpenPenaltyWheel = { loserId -> vm.navigateTo(AppScreen.PenaltyWheel(loserId)) },
                             )
 
                             GameId.MOSHAREH -> MosharehGame(
+                                players = state.players,
                                 sound = vm.sound,
                                 themeMode = state.settings.themeMode,
                                 soundEnabled = state.settings.soundEnabled,
-                                onBack = vm::navigateBack,
+                                onBack = requestExitGame,
                                 onToggleTheme = vm::toggleTheme,
                                 onToggleSound = vm::toggleSound,
+                                onAddScores = vm::addScores,
+                                onRecordMatch = vm::recordMatch,
                                 onOpenPenaltyWheel = { vm.navigateTo(AppScreen.PenaltyWheel()) },
                             )
 
@@ -288,13 +348,15 @@ private fun PatooghApp(vm: PatooghViewModel) {
                                 sound = vm.sound,
                                 themeMode = state.settings.themeMode,
                                 soundEnabled = state.settings.soundEnabled,
-                                onBack = vm::navigateBack,
+                                onBack = requestExitGame,
                                 onToggleTheme = vm::toggleTheme,
                                 onToggleSound = vm::toggleSound,
                                 onAddScores = vm::addScores,
+                                onRecordMatch = vm::recordMatch,
                             )
 
                             GameId.PANTOMIME -> PantomimeGame(
+                                players = state.players,
                                 drawProverb = vm::getRandomProverb,
                                 geminiStatus = state.geminiStatus,
                                 freshCardCount = state.freshCardCount,
@@ -302,9 +364,11 @@ private fun PatooghApp(vm: PatooghViewModel) {
                                 sound = vm.sound,
                                 themeMode = state.settings.themeMode,
                                 soundEnabled = state.settings.soundEnabled,
-                                onBack = vm::navigateBack,
+                                onBack = requestExitGame,
                                 onToggleTheme = vm::toggleTheme,
                                 onToggleSound = vm::toggleSound,
+                                onAddScores = vm::addScores,
+                                onRecordMatch = vm::recordMatch,
                                 onOpenPenaltyWheel = { vm.navigateTo(AppScreen.PenaltyWheel()) },
                             )
 
@@ -315,10 +379,11 @@ private fun PatooghApp(vm: PatooghViewModel) {
                                 sound = vm.sound,
                                 themeMode = state.settings.themeMode,
                                 soundEnabled = state.settings.soundEnabled,
-                                onBack = vm::navigateBack,
+                                onBack = requestExitGame,
                                 onToggleTheme = vm::toggleTheme,
                                 onToggleSound = vm::toggleSound,
                                 onAddScore = vm::addScore,
+                                onRecordMatch = vm::recordMatch,
                             )
 
                             GameId.HAFEZ_FAL -> HafezFalGame(
@@ -330,13 +395,44 @@ private fun PatooghApp(vm: PatooghViewModel) {
                                 sound = vm.sound,
                                 themeMode = state.settings.themeMode,
                                 soundEnabled = state.settings.soundEnabled,
-                                onBack = vm::navigateBack,
+                                onBack = requestExitGame,
                                 onToggleTheme = vm::toggleTheme,
                                 onToggleSound = vm::toggleSound,
                                 onAddScore = vm::addScore,
+                                onRecordMatch = vm::recordMatch,
                             )
                         }
                     }
+                }
+
+                if (showExitGameDialog && state.screen is AppScreen.Playing) {
+                    val palette = com.example.ui.theme.PatooghColors.current
+                    AlertDialog(
+                        onDismissRequest = { showExitGameDialog = false },
+                        containerColor = palette.surfaceElevated,
+                        title = { Text("از بازی خارج می‌شوی؟", color = palette.primaryLight) },
+                        text = {
+                            Text(
+                                "وضعیت فعلی این دور بسته می‌شود. امتیازهایی که تا الان ثبت شده‌اند در جدول باقی می‌مانند.",
+                                color = palette.textPrimary,
+                            )
+                        },
+                        confirmButton = {
+                            TextButton(
+                                onClick = {
+                                    showExitGameDialog = false
+                                    vm.navigateBack()
+                                }
+                            ) {
+                                Text("بله، خروج", color = palette.dangerLight)
+                            }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { showExitGameDialog = false }) {
+                                Text("ادامه‌ی بازی", color = palette.secondaryLight)
+                            }
+                        },
+                    )
                 }
             }
         }

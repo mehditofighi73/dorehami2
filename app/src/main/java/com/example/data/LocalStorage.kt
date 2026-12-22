@@ -12,6 +12,9 @@ private const val KEY_THEME = "theme_mode"
 private const val KEY_SOUND = "sound_enabled"
 private const val KEY_VIBRATION = "vibration_enabled"
 private const val KEY_HISTORY = "match_history_json"
+private const val KEY_GROUPS = "saved_groups_json"
+private const val KEY_ACTIVE_GROUP_ID = "active_group_id"
+private const val KEY_CUSTOM_SHAHNAMEH = "custom_shahnameh_prompts_json"
 
 class LocalStorage(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -103,6 +106,191 @@ class LocalStorage(context: Context) {
             )
         }
         prefs.edit().putString(KEY_HISTORY, arr.toString()).apply()
+    }
+
+    fun loadSavedGroups(): List<SavedGroup> {
+        val raw = prefs.getString(KEY_GROUPS, null)
+        if (!raw.isNullOrBlank()) {
+            try {
+                val arr = JSONArray(raw)
+                val parsed = (0 until arr.length()).mapNotNull { i ->
+                    val o = arr.optJSONObject(i) ?: return@mapNotNull null
+                    val id = o.optString("id").ifBlank { UUID.randomUUID().toString() }
+                    val name = o.optString("name").trim()
+                    if (name.isEmpty()) return@mapNotNull null
+                    val playersArr = o.optJSONArray("players") ?: JSONArray()
+                    val players = (0 until playersArr.length()).mapNotNull { pi ->
+                        val po = playersArr.optJSONObject(pi) ?: return@mapNotNull null
+                        val pName = po.optString("name").trim()
+                        if (pName.isEmpty()) null else Player(
+                            id = po.optString("id").ifBlank { UUID.randomUUID().toString() },
+                            name = pName,
+                            avatar = po.optString("avatar").ifBlank { AVAILABLE_AVATARS[pi % AVAILABLE_AVATARS.size] },
+                            score = po.optInt("score", 0),
+                        )
+                    }.ifEmpty { defaultPlayers() }
+                    val histArr = o.optJSONArray("history") ?: JSONArray()
+                    val history = (0 until histArr.length()).mapNotNull { hi ->
+                        val ho = histArr.optJSONObject(hi) ?: return@mapNotNull null
+                        val gameTitle = ho.optString("gameTitle").trim()
+                        if (gameTitle.isEmpty()) null else MatchRecord(
+                            id = ho.optString("id").ifBlank { UUID.randomUUID().toString() },
+                            gameTitle = gameTitle,
+                            winnerLabel = ho.optString("winnerLabel"),
+                            scoreSummary = ho.optString("scoreSummary"),
+                            timestampMs = ho.optLong("timestampMs", 0L),
+                        )
+                    }
+                    SavedGroup(id = id, name = name, players = players, matchHistory = history)
+                }
+                if (parsed.isNotEmpty()) return parsed
+            } catch (_: Exception) {
+                // Fall through to legacy migration
+            }
+        }
+        // Migrate existing single-group players & history seamlessly
+        val migrated = SavedGroup(
+            id = UUID.randomUUID().toString(),
+            name = "جمع امشب",
+            players = loadPlayers(),
+            matchHistory = loadMatchHistory(),
+        )
+        saveSavedGroups(listOf(migrated))
+        saveActiveGroupId(migrated.id)
+        return listOf(migrated)
+    }
+
+    fun saveSavedGroups(groups: List<SavedGroup>) {
+        val arr = JSONArray()
+        groups.take(20).forEach { g ->
+            val playersArr = JSONArray()
+            g.players.forEach { p ->
+                playersArr.put(
+                    JSONObject()
+                        .put("id", p.id)
+                        .put("name", p.name)
+                        .put("avatar", p.avatar)
+                        .put("score", p.score)
+                )
+            }
+            val histArr = JSONArray()
+            g.matchHistory.take(20).forEach { r ->
+                histArr.put(
+                    JSONObject()
+                        .put("id", r.id)
+                        .put("gameTitle", r.gameTitle)
+                        .put("winnerLabel", r.winnerLabel)
+                        .put("scoreSummary", r.scoreSummary)
+                        .put("timestampMs", r.timestampMs)
+                )
+            }
+            arr.put(
+                JSONObject()
+                    .put("id", g.id)
+                    .put("name", g.name)
+                    .put("players", playersArr)
+                    .put("history", histArr)
+            )
+        }
+        prefs.edit().putString(KEY_GROUPS, arr.toString()).apply()
+    }
+
+    fun loadActiveGroupId(): String? = prefs.getString(KEY_ACTIVE_GROUP_ID, null)
+    fun saveActiveGroupId(id: String) {
+        prefs.edit().putString(KEY_ACTIVE_GROUP_ID, id).apply()
+    }
+
+    fun loadCustomShahnamehPrompts(): List<String> = parseStringList(KEY_CUSTOM_SHAHNAMEH)
+    fun saveCustomShahnamehPrompts(items: List<String>) = writeStringList(KEY_CUSTOM_SHAHNAMEH, items.takeLast(80))
+
+    fun loadCustomTaarof(): List<TaarofScenario> = parseArray("custom_taarof_json") { o ->
+        val t = o.optString("title").trim()
+        val s = o.optString("scenario").trim()
+        val op = o.optString("opener").trim()
+        if (t.isEmpty() || s.isEmpty()) null else TaarofScenario(t, s, op)
+    }
+
+    fun saveCustomTaarof(items: List<TaarofScenario>) = writeArray("custom_taarof_json", items.takeLast(50)) { c ->
+        JSONObject().put("title", c.title).put("scenario", c.scenario).put("opener", c.opener)
+    }
+
+    fun loadCustomProverbs(): List<String> = parseStringList("custom_proverbs_json")
+    fun saveCustomProverbs(items: List<String>) = writeStringList("custom_proverbs_json", items.takeLast(80))
+
+    fun loadCustomLocations(): List<LocationItem> = parseArray("custom_locations_json") { o ->
+        val name = o.optString("name").trim()
+        val hintsArr = o.optJSONArray("hints")
+        val hints = if (hintsArr != null) (0 until hintsArr.length()).map { hintsArr.optString(it).trim() }.filter { it.isNotEmpty() } else emptyList()
+        if (name.isEmpty()) null else LocationItem(name, hints)
+    }
+
+    fun saveCustomLocations(items: List<LocationItem>) = writeArray("custom_locations_json", items.takeLast(50)) { loc ->
+        JSONObject().put("name", loc.name).put("hints", JSONArray(loc.hints))
+    }
+
+    fun loadCustomHaftSang(): List<HaftSangCard> = parseArray("custom_haftsang_json") { o ->
+        val phrase = o.optString("phrase").trim()
+        val category = o.optString("category", "موقعیت").trim().ifEmpty { "موقعیت" }
+        val difficulty = o.optInt("difficulty", 2).coerceIn(1, 3)
+        val tabooArr = o.optJSONArray("tabooWords")
+        val taboo = if (tabooArr != null) (0 until tabooArr.length()).map { tabooArr.optString(it).trim() }.filter { it.isNotEmpty() } else emptyList()
+        if (phrase.isEmpty()) null else HaftSangCard(phrase, category, difficulty, taboo)
+    }
+
+    fun saveCustomHaftSang(items: List<HaftSangCard>) = writeArray("custom_haftsang_json", items.takeLast(60)) { c ->
+        JSONObject()
+            .put("phrase", c.phrase)
+            .put("category", c.category)
+            .put("difficulty", c.difficulty)
+            .put("tabooWords", JSONArray(c.tabooWords))
+    }
+
+    fun loadCustomTwentyQ(): List<TwentyQItem> = parseArray("custom_twentyq_json") { o ->
+        val answer = o.optString("answer").trim()
+        val category = o.optString("category", "اشیای ایرانی").trim().ifEmpty { "اشیای ایرانی" }
+        val hintsArr = o.optJSONArray("hints")
+        val hints = if (hintsArr != null) (0 until hintsArr.length()).map { hintsArr.optString(it).trim() }.filter { it.isNotEmpty() } else emptyList()
+        if (answer.isEmpty() || hints.isEmpty()) null else TwentyQItem(answer, category, hints)
+    }
+
+    fun saveCustomTwentyQ(items: List<TwentyQItem>) = writeArray("custom_twentyq_json", items.takeLast(50)) { c ->
+        JSONObject()
+            .put("answer", c.answer)
+            .put("category", c.category)
+            .put("hints", JSONArray(c.hints))
+    }
+
+    fun loadCustomCrazyCategories(): List<String> = parseStringList("custom_crazy_cats_json")
+    fun saveCustomCrazyCategories(items: List<String>) = writeStringList("custom_crazy_cats_json", items.take(6))
+
+    private inline fun <T> parseArray(key: String, mapper: (JSONObject) -> T?): List<T> {
+        val raw = prefs.getString(key, null) ?: return emptyList()
+        return try {
+            val arr = JSONArray(raw)
+            (0 until arr.length()).mapNotNull { i -> mapper(arr.getJSONObject(i)) }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    private inline fun <T> writeArray(key: String, items: List<T>, toJson: (T) -> JSONObject) {
+        val arr = JSONArray()
+        items.forEach { arr.put(toJson(it)) }
+        prefs.edit().putString(key, arr.toString()).apply()
+    }
+
+    private fun parseStringList(key: String): List<String> {
+        val raw = prefs.getString(key, null) ?: return emptyList()
+        return try {
+            val arr = JSONArray(raw)
+            (0 until arr.length()).map { arr.optString(it).trim() }.filter { it.isNotEmpty() }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    private fun writeStringList(key: String, items: List<String>) {
+        prefs.edit().putString(key, JSONArray(items).toString()).apply()
     }
 
     private fun defaultPlayers(): List<Player> = listOf(

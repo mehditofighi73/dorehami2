@@ -29,12 +29,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -60,6 +62,7 @@ import com.example.core.getFunRankTitle
 import com.example.core.toFa
 import com.example.data.AVAILABLE_AVATARS
 import com.example.data.Player
+import com.example.data.SavedGroup
 import com.example.ui.components.PatooghTopBar
 import com.example.ui.theme.AppThemeMode
 import com.example.ui.theme.PatooghColors
@@ -68,11 +71,17 @@ import com.example.ui.theme.PatooghColors
 @Composable
 fun PlayersScreen(
     players: List<Player>,
+    groups: List<SavedGroup>,
+    activeGroupId: String,
     themeMode: AppThemeMode,
     soundEnabled: Boolean,
     onBack: () -> Unit,
     onToggleTheme: () -> Unit,
     onToggleSound: () -> Unit,
+    onSwitchGroup: (String) -> Unit,
+    onCreateGroup: (name: String, copyCurrentNames: Boolean) -> Unit,
+    onRenameActiveGroup: (String) -> Unit,
+    onDeleteGroup: (String) -> Unit,
     onAddPlayer: (String, String) -> Unit,
     onRemovePlayer: (String) -> Unit,
     onChangeAvatar: (String, String) -> Unit,
@@ -87,6 +96,17 @@ fun PlayersScreen(
     var showResetDialog by remember { mutableStateOf(false) }
     var showGroupScoreDialog by remember { mutableStateOf(false) }
     var selectedGroupIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+
+    var showCreateGroupDialog by remember { mutableStateOf(false) }
+    var newGroupName by remember { mutableStateOf("") }
+    var copyNamesIntoNewGroup by remember { mutableStateOf(false) }
+    var showRenameGroupDialog by remember { mutableStateOf(false) }
+    var renameGroupDraft by remember { mutableStateOf("") }
+    var showDeleteGroupDialog by remember { mutableStateOf(false) }
+
+    val activeGroup = remember(groups, activeGroupId) {
+        groups.firstOrNull { it.id == activeGroupId } ?: groups.firstOrNull()
+    }
 
     val sortedPlayers = remember(players) {
         players.sortedByDescending { it.score }
@@ -110,6 +130,125 @@ fun PlayersScreen(
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            // Saved Groups Switcher Card
+            item {
+                Surface(
+                    shape = RoundedCornerShape(22.dp),
+                    color = palette.surfaceElevated.copy(alpha = 0.96f),
+                    border = BorderStroke(1.5.dp, palette.secondary.copy(alpha = 0.65f)),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "جمع‌های ذخیره‌شده",
+                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = palette.secondaryLight,
+                                )
+                                Text(
+                                    text = "هر جمع جدول امتیاز و گزارش شب خودش را دارد",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = palette.textSecondary,
+                                )
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                IconButton(
+                                    onClick = {
+                                        renameGroupDraft = activeGroup?.name.orEmpty()
+                                        showRenameGroupDialog = true
+                                    },
+                                    modifier = Modifier.testTag("rename_group_button"),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Edit,
+                                        contentDescription = "تغییر نام جمع",
+                                        tint = palette.primaryLight,
+                                    )
+                                }
+                                if (groups.size > 1) {
+                                    IconButton(
+                                        onClick = { showDeleteGroupDialog = true },
+                                        modifier = Modifier.testTag("delete_group_button"),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.DeleteOutline,
+                                            contentDescription = "حذف این جمع",
+                                            tint = palette.dangerLight,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            items(groups, key = { it.id }) { g ->
+                                val isActive = g.id == activeGroupId
+                                Surface(
+                                    onClick = { if (!isActive) onSwitchGroup(g.id) },
+                                    shape = RoundedCornerShape(50.dp),
+                                    color = if (isActive) palette.primary else palette.surface,
+                                    border = BorderStroke(
+                                        width = if (isActive) 2.dp else 1.dp,
+                                        color = if (isActive) palette.primaryLight else palette.borderAccent.copy(alpha = 0.45f),
+                                    ),
+                                    modifier = Modifier.testTag("group_chip_${g.name}"),
+                                ) {
+                                    Text(
+                                        text = "${g.name} (${g.players.size.toFa()})",
+                                        style = MaterialTheme.typography.labelLarge.copy(
+                                            fontWeight = if (isActive) FontWeight.Bold else FontWeight.Normal,
+                                        ),
+                                        color = if (isActive) palette.backgroundDeep else palette.textPrimary,
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                    )
+                                }
+                            }
+                            item {
+                                Surface(
+                                    onClick = {
+                                        newGroupName = ""
+                                        copyNamesIntoNewGroup = false
+                                        showCreateGroupDialog = true
+                                    },
+                                    shape = RoundedCornerShape(50.dp),
+                                    color = palette.secondary.copy(alpha = 0.18f),
+                                    border = BorderStroke(1.dp, palette.secondaryLight),
+                                    modifier = Modifier.testTag("create_group_button"),
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Add,
+                                            contentDescription = "ساخت جمع جدید",
+                                            tint = palette.secondaryLight,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                        Text(
+                                            text = "جمع جدید",
+                                            style = MaterialTheme.typography.labelLarge,
+                                            color = palette.secondaryLight,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             // Add New Player Card
             item {
                 Surface(
@@ -425,6 +564,133 @@ fun PlayersScreen(
             confirmButton = {
                 TextButton(onClick = { showGroupScoreDialog = false }) {
                     Text("بستن", color = palette.textPrimary)
+                }
+            },
+        )
+    }
+
+    if (showCreateGroupDialog) {
+        AlertDialog(
+            onDismissRequest = { showCreateGroupDialog = false },
+            containerColor = palette.surfaceElevated,
+            title = { Text("ساخت جمع جدید", color = palette.primaryLight) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = "مثلاً «خانواده»، «بچه‌های دانشگاه» یا «سفر شمال»:",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = palette.textSecondary,
+                    )
+                    OutlinedTextField(
+                        value = newGroupName,
+                        onValueChange = { if (it.length <= 22) newGroupName = it },
+                        label = { Text("نام جمع") },
+                        singleLine = true,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("new_group_name_input"),
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { copyNamesIntoNewGroup = !copyNamesIntoNewGroup },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Checkbox(
+                            checked = copyNamesIntoNewGroup,
+                            onCheckedChange = { copyNamesIntoNewGroup = it },
+                        )
+                        Text(
+                            text = "کپی اسم‌های همین جمع (با امتیاز صفر)",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = palette.textPrimary,
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onCreateGroup(newGroupName, copyNamesIntoNewGroup)
+                        showCreateGroupDialog = false
+                    },
+                    enabled = newGroupName.isNotBlank(),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = palette.primary,
+                        contentColor = palette.backgroundDeep,
+                    ),
+                    modifier = Modifier.testTag("confirm_create_group_button"),
+                ) { Text("ساختن") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showCreateGroupDialog = false }) {
+                    Text("انصراف", color = palette.textPrimary)
+                }
+            },
+        )
+    }
+
+    if (showRenameGroupDialog) {
+        AlertDialog(
+            onDismissRequest = { showRenameGroupDialog = false },
+            containerColor = palette.surfaceElevated,
+            title = { Text("تغییر نام جمع", color = palette.primaryLight) },
+            text = {
+                OutlinedTextField(
+                    value = renameGroupDraft,
+                    onValueChange = { if (it.length <= 22) renameGroupDraft = it },
+                    label = { Text("نام جدید جمع") },
+                    singleLine = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("rename_group_input"),
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onRenameActiveGroup(renameGroupDraft)
+                        showRenameGroupDialog = false
+                    },
+                    enabled = renameGroupDraft.isNotBlank(),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = palette.primary,
+                        contentColor = palette.backgroundDeep,
+                    ),
+                    modifier = Modifier.testTag("confirm_rename_group_button"),
+                ) { Text("ذخیره") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showRenameGroupDialog = false }) {
+                    Text("انصراف", color = palette.textPrimary)
+                }
+            },
+        )
+    }
+
+    if (showDeleteGroupDialog && activeGroup != null && groups.size > 1) {
+        AlertDialog(
+            onDismissRequest = { showDeleteGroupDialog = false },
+            containerColor = palette.surfaceElevated,
+            title = { Text("حذف جمع «${activeGroup.name}»؟", color = palette.dangerLight) },
+            text = {
+                Text(
+                    "بازیکن‌ها و گزارش شب این جمع پاک می‌شوند. سایر جمع‌ها دست‌نخورده می‌مانند.",
+                    color = palette.textSecondary,
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onDeleteGroup(activeGroup.id)
+                        showDeleteGroupDialog = false
+                    },
+                    modifier = Modifier.testTag("confirm_delete_group_button"),
+                ) { Text("بله، حذف کن", color = palette.dangerLight) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteGroupDialog = false }) {
+                    Text("انصراف", color = palette.textPrimary)
                 }
             },
         )

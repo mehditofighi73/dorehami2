@@ -79,6 +79,7 @@ fun UninvitedGuestGame(
     onToggleTheme: () -> Unit,
     onToggleSound: () -> Unit,
     onAddScores: (Map<String, Int>) -> Unit,
+    onRecordMatch: (gameTitle: String, winnerLabel: String, scoreSummary: String) -> Unit,
     onOpenPenaltyWheel: (String?) -> Unit,
 ) {
     BackHandler { onBack() }
@@ -367,6 +368,11 @@ fun UninvitedGuestGame(
                                 onAddScores(deltas)
                                 loserId = picked
                                 resultMessage = "اشتباه گرفتید! مهمون ناخونده ${guestPlayer.avatar} ${guestPlayer.name} بود و ۸ امتیاز برد!"
+                                onRecordMatch(
+                                    "مهمون ناخونده",
+                                    "مهمون (${guestPlayer.name})",
+                                    "مکان «${location.name}» • ناخونده فرار کرد (+۸)",
+                                )
                                 phase = GuestPhase.RESULT
                             }
                         },
@@ -430,12 +436,22 @@ fun UninvitedGuestGame(
                                 sound.playWin()
                                 onAddScores(mapOf(guestPlayer.id to 5))
                                 resultMessage = "وای چه هوشی! ناخونده (${guestPlayer.name}) لو رفت ولی مکان «${location.name}» را درست حدس زد (+۵ امتیاز)!"
+                                onRecordMatch(
+                                    "مهمون ناخونده",
+                                    "مهمون (${guestPlayer.name})",
+                                    "مکان «${location.name}» را درست حدس زد (+۵)",
+                                )
                                 loserId = null
                             } else {
                                 sound.playApplause()
                                 val winners = players.filter { it.id != guestPlayer.id }.associate { it.id to 4 }
                                 onAddScores(winners)
                                 resultMessage = "آفرین به جمع! ناخونده (${guestPlayer.name}) لو رفت و حدسش هم غلط بود؛ بقیه هرکدام +۴ امتیاز گرفتند!"
+                                onRecordMatch(
+                                    "مهمون ناخونده",
+                                    "جمع میزبانان",
+                                    "ناخونده (${guestPlayer.name}) در «${location.name}» لو رفت (+۴)",
+                                )
                                 loserId = guestPlayer.id
                             }
                             phase = GuestPhase.RESULT

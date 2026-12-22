@@ -84,6 +84,7 @@ fun NaqqaliGame(
     onToggleTheme: () -> Unit,
     onToggleSound: () -> Unit,
     onAddScore: (String, Int) -> Unit,
+    onRecordMatch: (gameTitle: String, winnerLabel: String, scoreSummary: String) -> Unit,
 ) {
     BackHandler { onBack() }
     val context = LocalContext.current
@@ -290,6 +291,12 @@ fun NaqqaliGame(
                                         rerollUsed = false
                                         phase = NaqqaliPhase.TELLING
                                     } else {
+                                        val topLine = storyLines.maxByOrNull { it.stars }
+                                        onRecordMatch(
+                                            "نقالیِ دیوانه",
+                                            topLine?.author ?: p.name,
+                                            "حماسه‌ی ${storyLines.size.toFa()} بخشی • برتر: ${topLine?.stars?.toFa() ?: stars.toFa()} ستاره",
+                                        )
                                         phase = NaqqaliPhase.STORY_END
                                     }
                                 },

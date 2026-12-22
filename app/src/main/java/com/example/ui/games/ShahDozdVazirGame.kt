@@ -23,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Casino
 import androidx.compose.material.icons.rounded.Gavel
+import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material.icons.rounded.Shuffle
@@ -100,6 +101,7 @@ fun ShahDozdVazirGame(
     var shahRevealed by remember { mutableStateOf(false) }
     var vazirRevealed by remember { mutableStateOf(false) }
     var secondsLeft by remember { mutableIntStateOf(45) }
+    var isCourtTimerRunning by remember { mutableStateOf(true) }
     var currentQuestion by remember { mutableStateOf(TraditionalGamesBank.vazirQuestions.random()) }
     var accusedPlayerId by remember { mutableStateOf<String?>(null) }
     var vazirCaughtThief by remember { mutableStateOf(false) }
@@ -115,8 +117,8 @@ fun ShahDozdVazirGame(
         players.filter { it.id != shahPlayer?.id && it.id != vazirPlayer?.id }
     }
 
-    LaunchedEffect(phase, secondsLeft) {
-        if (phase == ShahPhase.COURT && secondsLeft > 0) {
+    LaunchedEffect(phase, isCourtTimerRunning, secondsLeft) {
+        if (phase == ShahPhase.COURT && isCourtTimerRunning && secondsLeft > 0) {
             delay(1000L)
             secondsLeft--
             if (secondsLeft == 0) {
@@ -134,6 +136,7 @@ fun ShahDozdVazirGame(
         shahRevealed = false
         vazirRevealed = false
         secondsLeft = 45
+        isCourtTimerRunning = true
         accusedPlayerId = null
         scoresApplied = false
         currentQuestion = TraditionalGamesBank.vazirQuestions.random()
@@ -222,6 +225,7 @@ fun ShahDozdVazirGame(
                                     dealIndex++
                                 } else {
                                     secondsLeft = 45
+                                    isCourtTimerRunning = true
                                     phase = ShahPhase.COURT
                                 }
                             },
@@ -315,7 +319,29 @@ fun ShahDozdVazirGame(
                         }
                     }
 
-                    TimerPill(secondsLeft = secondsLeft, urgentThreshold = 10)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        TimerPill(secondsLeft = secondsLeft, urgentThreshold = 10)
+                        OutlinedButton(
+                            onClick = {
+                                sound.playTick()
+                                isCourtTimerRunning = !isCourtTimerRunning
+                            },
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier
+                                .height(48.dp)
+                                .testTag("shah_pause_button"),
+                        ) {
+                            Icon(
+                                imageVector = if (isCourtTimerRunning) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                contentDescription = if (isCourtTimerRunning) "مکث تایمر" else "ادامه تایمر",
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text(if (isCourtTimerRunning) "مکث" else "ادامه")
+                        }
+                    }
 
                     Surface(
                         shape = RoundedCornerShape(20.dp),

@@ -53,6 +53,7 @@ import com.example.core.SoundEngine
 import com.example.core.toFa
 import com.example.data.GameId
 import com.example.data.MosharehBank
+import com.example.data.Player
 import com.example.ui.components.PatooghTopBar
 import com.example.ui.components.TimerPill
 import com.example.ui.theme.AppThemeMode
@@ -61,17 +62,23 @@ import kotlinx.coroutines.delay
 
 @Composable
 fun MosharehGame(
+    players: List<Player>,
     sound: SoundEngine,
     themeMode: AppThemeMode,
     soundEnabled: Boolean,
     onBack: () -> Unit,
     onToggleTheme: () -> Unit,
     onToggleSound: () -> Unit,
+    onAddScores: (Map<String, Int>) -> Unit,
+    onRecordMatch: (gameTitle: String, winnerLabel: String, scoreSummary: String) -> Unit,
     onOpenPenaltyWheel: () -> Unit,
 ) {
     BackHandler { onBack() }
     val palette = PatooghColors.current
     val accent = GameId.MOSHAREH.accentColor
+
+    val team1Players = remember(players) { players.filterIndexed { idx, _ -> idx % 2 == 0 } }
+    val team2Players = remember(players) { players.filterIndexed { idx, _ -> idx % 2 == 1 }.ifEmpty { team1Players } }
 
     var starter by remember { mutableStateOf(MosharehBank.starterCouplets.random()) }
     var currentLetter by remember { mutableStateOf(starter.second) }
@@ -81,31 +88,46 @@ fun MosharehGame(
     var team1Verses by remember { mutableIntStateOf(0) }
     var team2Verses by remember { mutableIntStateOf(0) }
     var secondsLeft by remember { mutableIntStateOf(20) }
-    var isRunning by remember { mutableStateOf(true) }
+    var hasStarted by remember { mutableStateOf(false) }
+    var isRunning by remember { mutableStateOf(false) }
     var showObjectionDialog by remember { mutableStateOf(false) }
     var winnerTeam by remember { mutableStateOf<Int?>(null) }
+
+    fun finishMatch(winningTeam: Int) {
+        winnerTeam = winningTeam
+        isRunning = false
+        val winners = if (winningTeam == 1) team1Players else team2Players
+        if (winners.isNotEmpty()) {
+            onAddScores(winners.associate { it.id to 10 })
+        }
+        val winName = if (winningTeam == 1) "تیم لاجورد" else "تیم انار"
+        onRecordMatch(
+            "مشاعره‌ی نبردی",
+            winName,
+            "لاجورد ${team1Verses.toFa()} بیت • انار ${team2Verses.toFa()} بیت (+۱۰)",
+        )
+        sound.playWin()
+    }
 
     fun loseHeart(team: Int) {
         sound.playBuzz()
         if (team == 1) {
             team1Lives = (team1Lives - 1).coerceAtLeast(0)
             if (team1Lives == 0) {
-                winnerTeam = 2
-                sound.playWin()
+                finishMatch(2)
             }
         } else {
             team2Lives = (team2Lives - 1).coerceAtLeast(0)
             if (team2Lives == 0) {
-                winnerTeam = 1
-                sound.playWin()
+                finishMatch(1)
             }
         }
         activeTeam = if (team == 1) 2 else 1
         secondsLeft = 20
     }
 
-    LaunchedEffect(isRunning, secondsLeft, winnerTeam, showObjectionDialog) {
-        if (winnerTeam == null && isRunning && !showObjectionDialog && secondsLeft > 0) {
+    LaunchedEffect(hasStarted, isRunning, secondsLeft, winnerTeam, showObjectionDialog) {
+        if (hasStarted && winnerTeam == null && isRunning && !showObjectionDialog && secondsLeft > 0) {
             delay(1000L)
             secondsLeft--
             if (secondsLeft == 0) {
@@ -143,6 +165,7 @@ fun MosharehGame(
             ) {
                 TeamHeartsCard(
                     title = "تیم لاجورد",
+                    membersLabel = team1Players.joinToString("، ") { it.name },
                     lives = team1Lives,
                     verses = team1Verses,
                     isActive = activeTeam == 1 && winnerTeam == null,
@@ -151,6 +174,7 @@ fun MosharehGame(
                 )
                 TeamHeartsCard(
                     title = "تیم انار",
+                    membersLabel = team2Players.joinToString("، ") { it.name },
                     lives = team2Lives,
                     verses = team2Verses,
                     isActive = activeTeam == 2 && winnerTeam == null,
@@ -159,7 +183,60 @@ fun MosharehGame(
                 )
             }
 
-            if (winnerTeam != null) {
+            if (!hasStarted && winnerTeam == null) {
+                Surface(
+                    shape = RoundedCornerShape(24.dp),
+                    color = palette.surfaceElevated,
+                    border = BorderStroke(2.dp, palette.primary),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(22.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Text("📜", fontSize = 48.sp)
+                        Text(
+                            text = "آماده‌اید؟",
+                            style = MaterialTheme.typography.displayMedium,
+                            color = palette.primaryLight,
+                        )
+                        Text(
+                            text = "تیم لاجورد با حرف «${currentLetter}» شروع می‌کند. هر تیم ۳ جان دارد و برای هر بیت ۲۰ ثانیه فرصت!",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = palette.textPrimary,
+                            textAlign = TextAlign.Center,
+                        )
+                        Text(
+                            text = "بیت پیشنهادی شروع:\n${starter.first}",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = palette.secondaryLight,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                }
+                Button(
+                    onClick = {
+                        sound.playTombak()
+                        secondsLeft = 20
+                        hasStarted = true
+                        isRunning = true
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = accent,
+                        contentColor = palette.backgroundDeep,
+                    ),
+                    shape = RoundedCornerShape(20.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(58.dp)
+                        .testTag("moshareh_ready_start_button"),
+                ) {
+                    Icon(Icons.Rounded.PlayArrow, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("شروع دور مشاعره!", style = MaterialTheme.typography.titleLarge)
+                }
+            } else if (winnerTeam != null) {
                 Surface(
                     shape = RoundedCornerShape(24.dp),
                     color = palette.surfaceElevated,
@@ -211,7 +288,8 @@ fun MosharehGame(
                             team2Verses = 0
                             activeTeam = 1
                             secondsLeft = 20
-                            isRunning = true
+                            hasStarted = false
+                            isRunning = false
                             winnerTeam = null
                         },
                         colors = ButtonDefaults.buttonColors(
@@ -408,6 +486,7 @@ fun MosharehGame(
 @Composable
 private fun TeamHeartsCard(
     title: String,
+    membersLabel: String,
     lives: Int,
     verses: Int,
     isActive: Boolean,
@@ -431,6 +510,15 @@ private fun TeamHeartsCard(
                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                 color = color,
             )
+            if (membersLabel.isNotBlank()) {
+                Text(
+                    text = membersLabel,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = palette.textSecondary,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                )
+            }
             Text(
                 text = "❤️".repeat(lives) + "🖤".repeat((3 - lives).coerceAtLeast(0)),
                 fontSize = 16.sp,
