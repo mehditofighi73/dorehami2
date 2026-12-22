@@ -17,8 +17,8 @@ android {
     applicationId = "com.aistudio.patoogh.kzxqmp"
     minSdk = 24
     targetSdk = 36
-    versionCode = 2
-    versionName = "1.0.0"
+    versionCode = 5
+    versionName = "2.0.0"
 
     val recaptchaOverride = (
       System.getenv("RECAPTCHA_SITE_KEY")?.trim()?.takeIf { it.isNotEmpty() }
