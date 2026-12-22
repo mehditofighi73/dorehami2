@@ -328,13 +328,17 @@ class PatooghViewModel(application: Application) : AndroidViewModel(application)
             if (state.groups.size >= MAX_SAVED_GROUPS) {
                 return@update state.copy(naqqalLine = "حداکثر ۲۰ جمع قابل ذخیره است؛ برای وارد کردن جمع تازه یکی را حذف کنید.")
             }
-            val normalizedPlayers = players.take(12).map { p ->
+            val normalizedPlayers = players.take(12).mapNotNull { p ->
+                val safeName = p.name.trim().take(18)
+                if (safeName.isEmpty()) return@mapNotNull null
                 p.copy(
                     id = UUID.randomUUID().toString(),
-                    name = p.name.trim().take(18),
-                    score = p.score.coerceAtLeast(0),
+                    name = safeName,
+                    avatar = p.avatar.takeIf { it in AVAILABLE_AVATARS } ?: AVAILABLE_AVATARS.first(),
+                    score = p.score.coerceIn(0, 99_999),
                 )
             }
+            if (normalizedPlayers.size < 2) return@update state
             val newGroup = SavedGroup(
                 id = UUID.randomUUID().toString(),
                 name = trimmed,
