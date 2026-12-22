@@ -156,7 +156,7 @@ fun CustomCardsScreen(
         }
         val qrText = QrCodeHelper.decodeQrFromBitmap(bitmap)
         if (qrText.isNullOrBlank()) {
-            importFeedback = "در این تصویر کد QR پاتوق پیدا نشد. یک اسکرین‌شات واضح‌تر انتخاب کنید."
+            importFeedback = "در این تصویر کد QR پاتوق ۲ پیدا نشد. یک اسکرین‌شات واضح‌تر انتخاب کنید."
         } else {
             handleImportedCode(qrText)
         }
@@ -638,7 +638,7 @@ fun CustomCardsScreen(
                         OutlinedButton(
                             onClick = {
                                 val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                cm.setPrimaryClip(ClipData.newPlainText("کد بسته‌ی کارت پاتوق", shareCode))
+                                cm.setPrimaryClip(ClipData.newPlainText("کد بسته‌ی کارت پاتوق ۲", shareCode))
                                 Toast.makeText(context, "کد بسته کپی شد!", Toast.LENGTH_SHORT).show()
                             },
                             modifier = Modifier
@@ -657,7 +657,7 @@ fun CustomCardsScreen(
                                     putExtra(Intent.EXTRA_TEXT, shareCode)
                                     type = "text/plain"
                                 }
-                                context.startActivity(Intent.createChooser(intent, "ارسال بسته‌ی کارت‌های پاتوق"))
+                                context.startActivity(Intent.createChooser(intent, "ارسال بسته‌ی کارت‌های پاتوق ۲"))
                             },
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = palette.secondary,
