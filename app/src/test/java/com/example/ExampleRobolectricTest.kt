@@ -25,7 +25,7 @@ class ExampleRobolectricTest {
   fun `read string from context`() {
     val context = ApplicationProvider.getApplicationContext<Context>()
     val appName = context.getString(R.string.app_name)
-    assertTrue("Expected non-blank app_name", appName.isNotBlank())
+    assertEquals("پاتوق ۲", appName)
   }
   @Test
   fun `creating groups respects the maximum and keeps the active group valid`() {
