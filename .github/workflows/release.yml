@@ -1,0 +1,167 @@
+name: Patogh 2 - Official Signed Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Release tag (for example v2.0.2)"
+        required: true
+        default: "v2.0.2"
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: patogh2-official-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Test, sign and publish official APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Validate release version and tag
+        id: meta
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import os, re
+          from pathlib import Path
+          gradle = Path("app/build.gradle.kts").read_text()
+          code = re.search(r'versionCode\\s*=\\s*(\\d+)', gradle)
+          name = re.search(r'versionName\\s*=\\s*"([^"]+)"', gradle)
+          if not code or not name:
+              raise SystemExit("Could not read Android version from Gradle.")
+          version = name.group(1)
+          tag = os.environ["RELEASE_TAG"].strip()
+          if tag != f"v{version}":
+              raise SystemExit(f"Tag {tag} must match app version v{version}.")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              out.write(f"version_name={version}\\n")
+              out.write(f"version_code={code.group(1)}\\n")
+          print(f"Preparing Patogh 2 {version} (versionCode {code.group(1)}).")
+          PY
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+
+      - name: Install Android platform and build tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          sdkmanager "platforms;android-37.0" "build-tools;37.0.0"
+          test -d "$ANDROID_HOME/platforms/android-37.0"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Restore Firebase configuration
+        env:
+          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$GOOGLE_SERVICES_JSON_BASE64" || { echo "::error::Missing GOOGLE_SERVICES_JSON_BASE64 secret."; exit 1; }
+          printf '%s' "$GOOGLE_SERVICES_JSON_BASE64" | base64 --decode > app/google-services.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          config = json.loads(Path("app/google-services.json").read_text())
+          expected = "com.aistudio.patoogh.kzxqmp"
+          if not any(c.get("client_info", {}).get("android_client_info", {}).get("package_name") == expected for c in config.get("client", [])):
+              raise SystemExit("Firebase config package does not match Patogh 2.")
+          print("Firebase configuration verified.")
+          PY
+
+      - name: Restore permanent Android signing key
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD_SECRET: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_PASSWORD_SECRET: ${{ secrets.KEY_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$ANDROID_KEYSTORE_BASE64" || { echo "::error::Missing ANDROID_KEYSTORE_BASE64 secret."; exit 1; }
+          test -n "$STORE_PASSWORD_SECRET" || { echo "::error::Missing KEYSTORE_PASSWORD secret."; exit 1; }
+          test -n "$KEY_PASSWORD_SECRET" || { echo "::error::Missing KEY_PASSWORD secret."; exit 1; }
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/patogh2-release.jks"
+          chmod 600 "$RUNNER_TEMP/patogh2-release.jks"
+          keytool -list -keystore "$RUNNER_TEMP/patogh2-release.jks" -storepass "$STORE_PASSWORD_SECRET" -alias upload >/dev/null
+          {
+            echo "KEYSTORE_PATH=$RUNNER_TEMP/patogh2-release.jks"
+            echo "STORE_PASSWORD=$STORE_PASSWORD_SECRET"
+            echo "KEY_PASSWORD=$KEY_PASSWORD_SECRET"
+          } >> "$GITHUB_ENV"
+          echo "Permanent signing key and upload alias verified."
+
+      - name: Run unit tests and build permanent-signed release APK
+        env:
+          RECAPTCHA_SITE_KEY: ${{ secrets.RECAPTCHA_SITE_KEY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          chmod +x ./gradlew
+          ./gradlew --no-daemon --no-configuration-cache clean testDebugUnitTest assembleRelease
+
+      - name: Verify permanent certificate and calculate checksum
+        env:
+          VERSION_NAME: ${{ steps.meta.outputs.version_name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK"
+          APKSIGNER="$ANDROID_HOME/build-tools/37.0.0/apksigner"
+          "$APKSIGNER" verify --verbose --print-certs "$APK" | tee "$RUNNER_TEMP/apksigner.txt"
+          ACTUAL="$(awk -F': ' '/certificate SHA-256 digest:/ { print tolower($NF); exit }' "$RUNNER_TEMP/apksigner.txt" | tr -d ':[:space:]')"
+          EXPECTED="46ac95d0de65c8c45ba46c3fc580a4885ebe9a4057e94b86366026c7b065eff7"
+          if [ "$ACTUAL" != "$EXPECTED" ]; then
+            echo "::error::Permanent release signing certificate mismatch."
+            exit 1
+          fi
+          cp "$APK" "patogh2-v${VERSION_NAME}.apk"
+          sha256sum "patogh2-v${VERSION_NAME}.apk" > "patogh2-v${VERSION_NAME}.apk.sha256"
+          echo "Permanent signature verified; SHA-256 checksum generated."
+
+      - name: Publish official GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.release_tag }}
+          name: "پاتوق ۲ ${{ steps.meta.outputs.version_name }}"
+          target_commitish: main
+          draft: false
+          prerelease: false
+          make_latest: true
+          fail_on_unmatched_files: true
+          generate_release_notes: true
+          body: |
+            ## پاتوق ۲ — نسخه ${{ steps.meta.outputs.version_name }}
+
+            - Application ID: `com.aistudio.patoogh.kzxqmp`
+            - versionCode: ${{ steps.meta.outputs.version_code }}
+            - APK با کلید امضای دائمی برنامه ساخته و اثر انگشت گواهی پیش از انتشار تأیید شده است.
+            - تست‌های واحد و ساخت Release موفق بوده‌اند.
+            - فایل SHA-256 برای بررسی صحت APK پیوست شده است.
+          files: |
+            patogh2-v${{ steps.meta.outputs.version_name }}.apk
+            patogh2-v${{ steps.meta.outputs.version_name }}.apk.sha256
