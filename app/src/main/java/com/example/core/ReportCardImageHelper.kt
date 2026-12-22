@@ -212,8 +212,8 @@ object ReportCardImageHelper {
         canvas.drawText("رده‌بندی نهایی جمع:", CARD_WIDTH - 96f, 720f, sectionPaint)
 
         var rowTop = 746f
-        val rowHeight = 76f
-        val rowGap = 14f
+        val rowHeight = 68f
+        val rowGap = 8f
         ranked.take(6).forEachIndexed { idx, player ->
             val rowRect = RectF(92f, rowTop, CARD_WIDTH - 92f, rowTop + rowHeight)
             val rowFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
