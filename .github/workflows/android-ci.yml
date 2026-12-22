@@ -1,0 +1,170 @@
+name: Android CI and Release
+
+on:
+  push:
+    branches:
+      - main
+      - "setup/**"
+    tags:
+      - "v*"
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  android:
+    name: Test and build Patogh 2
+    runs-on: ubuntu-latest
+    env:
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+      KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+      GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+      RECAPTCHA_SITE_KEY: ${{ secrets.RECAPTCHA_SITE_KEY }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Android SDK
+        shell: bash
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
+          test -x "$SDKMANAGER" || { echo "::error::Android sdkmanager was not found."; exit 1; }
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" --install "platforms;android-37"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Prepare debug signing key
+        shell: bash
+        run: |
+          if [ ! -f debug.keystore ]; then
+            keytool -genkeypair -noprompt -v \
+              -keystore debug.keystore \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
+
+      - name: Prepare Firebase configuration
+        shell: bash
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON_BASE64" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON_BASE64" | base64 --decode > app/google-services.json
+            python - <<'PY'
+          import json
+          from pathlib import Path
+          config = json.loads(Path("app/google-services.json").read_text())
+          expected = "com.aistudio.patoogh.kzxqmp"
+          clients = config.get("client", [])
+          if not any(
+              client.get("client_info", {}).get("android_client_info", {}).get("package_name") == expected
+              for client in clients
+          ):
+              raise SystemExit("google-services.json does not contain the expected Android package.")
+          print("Firebase configuration restored and package identity verified.")
+          PY
+          else
+            echo "::warning::GOOGLE_SERVICES_JSON_BASE64 is not configured. Offline features can build, but Firebase AI/Gemini and App Check will not initialize."
+          fi
+
+      - name: Validate release prerequisites
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          test -n "$ANDROID_KEYSTORE_BASE64" || { echo "::error::ANDROID_KEYSTORE_BASE64 is missing."; exit 1; }
+          test -n "$STORE_PASSWORD" || { echo "::error::KEYSTORE_PASSWORD is missing."; exit 1; }
+          test -n "$KEY_PASSWORD" || { echo "::error::KEY_PASSWORD is missing."; exit 1; }
+          test -n "$GOOGLE_SERVICES_JSON_BASE64" || { echo "::error::GOOGLE_SERVICES_JSON_BASE64 is required for an official release."; exit 1; }
+
+      - name: Prepare release signing key
+        shell: bash
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$STORE_PASSWORD" ] && [ -n "$KEY_PASSWORD" ]; then
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/patogh2-release.jks"
+            echo "Release signing keystore restored from repository secret."
+          else
+            if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+              echo "::error::A permanent release keystore is required for version tags."
+              exit 1
+            fi
+            STORE_PASSWORD="$(openssl rand -hex 24)"
+            KEY_PASSWORD="$STORE_PASSWORD"
+            keytool -genkeypair -noprompt -v \
+              -keystore "$RUNNER_TEMP/patogh2-test-only.jks" \
+              -storepass "$STORE_PASSWORD" \
+              -alias upload \
+              -keypass "$KEY_PASSWORD" \
+              -keyalg RSA -keysize 3072 -validity 10000 \
+              -dname "CN=Patogh 2 CI Test,O=mehditofighi73,C=IR"
+            echo "KEYSTORE_PATH=$RUNNER_TEMP/patogh2-test-only.jks" >> "$GITHUB_ENV"
+            echo "STORE_PASSWORD=$STORE_PASSWORD" >> "$GITHUB_ENV"
+            echo "KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
+            echo "::warning::Using an ephemeral signing key for CI only; this APK cannot update an installed release."
+            exit 0
+          fi
+          echo "KEYSTORE_PATH=$RUNNER_TEMP/patogh2-release.jks" >> "$GITHUB_ENV"
+
+      - name: Run unit tests and build APKs
+        run: ./gradlew --no-daemon --no-configuration-cache --stacktrace clean testDebugUnitTest assembleDebug assembleRelease
+
+      - name: Verify release APK signature
+        id: signature
+        shell: bash
+        run: |
+          APK="app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          test -x "$APKSIGNER"
+          CERT_INFO="$("$APKSIGNER" verify --verbose --print-certs "$APK")"
+          printf '%s\n' "$CERT_INFO"
+          ACTUAL="$(printf '%s\n' "$CERT_INFO" | awk -F': ' '/certificate SHA-256 digest:/ { print tolower($2); exit }' | tr -d ':[:space:]')"
+          EXPECTED="46ac95d0de65c8c45ba46c3fc580a4885ebe9a4057e94b86366026c7b065eff7"
+          sha256sum "$APK"
+          if [ "$ACTUAL" = "$EXPECTED" ]; then
+            echo "RELEASE_KEY_MATCH=true" >> "$GITHUB_ENV"
+            echo "ARTIFACT_NAME=patogh2-release-apk" >> "$GITHUB_ENV"
+            echo "Permanent signing certificate verified."
+          else
+            echo "RELEASE_KEY_MATCH=false" >> "$GITHUB_ENV"
+            echo "ARTIFACT_NAME=patogh2-test-apk-unverified-signing" >> "$GITHUB_ENV"
+            echo "::warning::APK is signed, but its certificate does not match the permanent app certificate. It is not suitable for updating existing installations."
+            if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+              echo "::error::Official release blocked because the signing certificate does not match the permanent certificate."
+              exit 1
+            fi
+          fi
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.ARTIFACT_NAME }}
+          path: app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v') && env.RELEASE_KEY_MATCH == 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          name: "پاتوق ۲ ${{ github.ref_name }}"
+          generate_release_notes: true
+          files: app/build/outputs/apk/release/app-release.apk
