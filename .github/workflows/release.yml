@@ -39,8 +39,8 @@ jobs:
           import os, re
           from pathlib import Path
           gradle = Path("app/build.gradle.kts").read_text()
-          code = re.search(r'versionCode\\s*=\\s*(\\d+)', gradle)
-          name = re.search(r'versionName\\s*=\\s*"([^"]+)"', gradle)
+          code = re.search(r'versionCode\s*=\s*(\d+)', gradle)
+          name = re.search(r'versionName\s*=\s*"([^"]+)"', gradle)
           if not code or not name:
               raise SystemExit("Could not read Android version from Gradle.")
           version = name.group(1)
@@ -48,8 +48,8 @@ jobs:
           if tag != f"v{version}":
               raise SystemExit(f"Tag {tag} must match app version v{version}.")
           with open(os.environ["GITHUB_OUTPUT"], "a") as out:
-              out.write(f"version_name={version}\\n")
-              out.write(f"version_code={code.group(1)}\\n")
+              out.write(f"version_name={version}\n")
+              out.write(f"version_code={code.group(1)}\n")
           print(f"Preparing Patogh 2 {version} (versionCode {code.group(1)}).")
           PY
 
