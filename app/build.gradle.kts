@@ -19,6 +19,14 @@ android {
     versionCode = 1
     versionName = "1.0"
 
+    val recaptchaOverride = (System.getenv("RECAPTCHA_SITE_KEY")
+      ?: (project.findProperty("RECAPTCHA_SITE_KEY") as? String))
+      ?.trim()
+      .orEmpty()
+      .replace("\\", "\\\\")
+      .replace("\"", "\\\"")
+    buildConfigField("String", "RECAPTCHA_SITE_KEY", "\"$recaptchaOverride\"")
+
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
 

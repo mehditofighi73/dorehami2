@@ -4,8 +4,10 @@ import android.util.Log
 import com.google.firebase.Firebase
 import com.google.firebase.ai.GenerativeModel
 import com.google.firebase.ai.ai
+import com.google.firebase.ai.type.PromptBlockedException
 import com.google.firebase.ai.type.QuotaExceededException
 import com.google.firebase.ai.type.RequestTimeoutException
+import com.google.firebase.ai.type.ResponseStoppedException
 import com.google.firebase.ai.type.Schema
 import com.google.firebase.ai.type.ServerException
 import com.google.firebase.ai.type.ThinkingLevel
@@ -16,6 +18,7 @@ import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withTimeout
+import org.json.JSONException
 import org.json.JSONObject
 
 private const val TAG = "GeminiCardGen"
@@ -61,13 +64,49 @@ class GeminiCardGenerator {
         if (e is RequestTimeoutException || e is QuotaExceededException) return true
         if (e is ServerException) {
             val msg = e.message.orEmpty().lowercase()
-            if ("app check" in msg || NON_TRANSIENT_HTTP_STATUS_REGEX.containsMatchIn(msg)) {
+            if (
+                "app check" in msg ||
+                "attestation" in msg ||
+                "recaptcha" in msg ||
+                NON_TRANSIENT_HTTP_STATUS_REGEX.containsMatchIn(msg)
+            ) {
                 return false
             }
             return TRANSIENT_HTTP_STATUS_REGEX.containsMatchIn(msg) ||
                 TRANSIENT_SERVER_ERROR_PHRASES.any { it in msg }
         }
         return false
+    }
+
+    private fun formatGeminiError(e: Exception, offlineFallback: String): String {
+        val raw = e.message.orEmpty().lowercase()
+        val detail = when {
+            e is ResponseStoppedException || "max_tokens" in raw || "maxoutputtokens" in raw ->
+                "پاسخ مدل نیمه‌تمام ماند (سقف توکن)؛ دوباره تلاش کنید."
+            e is PromptBlockedException || "safety" in raw || "blocked" in raw ->
+                "درخواست توسط فیلتر ایمنی متوقف شد؛ دوباره امتحان کنید."
+            e is JSONException ->
+                "پاسخ دریافتی قالب JSON معتبر نداشت؛ دوباره تلاش کنید."
+            "app check" in raw || "403" in raw || "attestation" in raw || "recaptcha" in raw ->
+                "خطای App Check (۴۰۳): کلید reCAPTCHA Android با این نسخه هم‌خوان نیست."
+            "401" in raw || "unauthenticated" in raw ->
+                "خطای احراز هویت (۴۰۱): پیکربندی Firebase یا App Check را بررسی کنید."
+            "429" in raw || e is QuotaExceededException || "quota" in raw ->
+                "محدودیت سهمیه (۴۲۹)؛ کمی بعد دوباره امتحان کنید."
+            "503" in raw || "504" in raw || "overloaded" in raw || "unavailable" in raw ->
+                "سرور شلوغ است (۵۰۳)؛ لحظه‌ای دیگر دوباره تلاش کنید."
+            "400" in raw ->
+                "درخواست نامعتبر (۴۰۰)."
+            "unknownhost" in raw || "unable to resolve" in raw || "network" in raw || "connect" in raw || "ssl" in raw ->
+                "اتصال به سرورهای Google برقرار نشد (اینترنت یا محدودیت شبکه را بررسی کنید)."
+            else -> {
+                val typeName = e::class.simpleName.orEmpty().ifBlank { "Error" }
+                val snippet = e.localizedMessage?.trim()?.take(90)?.takeIf { it.isNotBlank() }
+                if (snippet != null) "خطا ($typeName): $snippet"
+                else "اتصال به Gemini برقرار نشد ($typeName)."
+            }
+        }
+        return "$detail $offlineFallback"
     }
 
     private suspend fun <T> runWithFallback(
@@ -100,7 +139,7 @@ class GeminiCardGenerator {
     private fun taarofConfig(level: ThinkingLevel) = generationConfig {
         responseMimeType = "application/json"
         responseSchema = taarofSchema
-        maxOutputTokens = 2048
+        maxOutputTokens = 4096
         thinkingConfig = thinkingConfig { thinkingLevel = level }
     }
 
@@ -120,7 +159,7 @@ class GeminiCardGenerator {
     private fun proverbConfig(level: ThinkingLevel) = generationConfig {
         responseMimeType = "application/json"
         responseSchema = proverbSchema
-        maxOutputTokens = 1024
+        maxOutputTokens = 4096
         thinkingConfig = thinkingConfig { thinkingLevel = level }
     }
 
@@ -144,7 +183,7 @@ class GeminiCardGenerator {
     private fun locationConfig(level: ThinkingLevel) = generationConfig {
         responseMimeType = "application/json"
         responseSchema = locationSchema
-        maxOutputTokens = 2048
+        maxOutputTokens = 4096
         thinkingConfig = thinkingConfig { thinkingLevel = level }
     }
 
@@ -187,7 +226,7 @@ class GeminiCardGenerator {
             throw e
         } catch (e: Exception) {
             Log.e(TAG, "Failed generating taarof card", e)
-            AiCardResult.Error("اتصال به Gemini برقرار نشد؛ از بانک کارت‌های داخلی استفاده کنید.")
+            AiCardResult.Error(formatGeminiError(e, "از بانک کارت‌های داخلی استفاده کنید."))
         }
     }
 
@@ -220,7 +259,7 @@ class GeminiCardGenerator {
             throw e
         } catch (e: Exception) {
             Log.e(TAG, "Failed generating proverb card", e)
-            AiCardResult.Error("سرویس Gemini در دسترس نیست؛ بازی آفلاین فعال است.")
+            AiCardResult.Error(formatGeminiError(e, "بازی آفلاین فعال است."))
         }
     }
 
@@ -253,7 +292,7 @@ class GeminiCardGenerator {
             throw e
         } catch (e: Exception) {
             Log.e(TAG, "Failed generating location card", e)
-            AiCardResult.Error("اتصال به Gemini برقرار نشد؛ بانک آفلاین فعال است.")
+            AiCardResult.Error(formatGeminiError(e, "بانک آفلاین فعال است."))
         }
     }
 
@@ -268,7 +307,7 @@ class GeminiCardGenerator {
     private fun hafezConfig(level: ThinkingLevel) = generationConfig {
         responseMimeType = "application/json"
         responseSchema = hafezSchema
-        maxOutputTokens = 2048
+        maxOutputTokens = 4096
         thinkingConfig = thinkingConfig { thinkingLevel = level }
     }
 
@@ -291,7 +330,7 @@ class GeminiCardGenerator {
     private fun crazyCatsConfig(level: ThinkingLevel) = generationConfig {
         responseMimeType = "application/json"
         responseSchema = crazyCatsSchema
-        maxOutputTokens = 2048
+        maxOutputTokens = 4096
         thinkingConfig = thinkingConfig { thinkingLevel = level }
     }
 
@@ -330,7 +369,7 @@ class GeminiCardGenerator {
             throw e
         } catch (e: Exception) {
             Log.e(TAG, "Failed generating Hafez interpretation", e)
-            AiCardResult.Error("اتصال به Gemini برقرار نشد؛ تعبیر خنده‌دار را جمع بگوید!")
+            AiCardResult.Error(formatGeminiError(e, "تعبیر خنده‌دار را جمع بگوید!"))
         }
     }
 
@@ -361,7 +400,7 @@ class GeminiCardGenerator {
             throw e
         } catch (e: Exception) {
             Log.e(TAG, "Failed generating crazy categories", e)
-            AiCardResult.Error("سرویس Gemini در دسترس نیست؛ بازی آفلاین آماده است.")
+            AiCardResult.Error(formatGeminiError(e, "بازی آفلاین آماده است."))
         }
     }
 
@@ -380,7 +419,7 @@ class GeminiCardGenerator {
     private fun haftSangConfig(level: ThinkingLevel) = generationConfig {
         responseMimeType = "application/json"
         responseSchema = haftSangSchema
-        maxOutputTokens = 2048
+        maxOutputTokens = 4096
         thinkingConfig = thinkingConfig { thinkingLevel = level }
     }
 
@@ -423,7 +462,7 @@ class GeminiCardGenerator {
             throw e
         } catch (e: Exception) {
             Log.e(TAG, "Failed generating HaftSang card", e)
-            AiCardResult.Error("اتصال به Gemini برقرار نشد؛ از بانک کارت‌های داخلی استفاده کنید.")
+            AiCardResult.Error(formatGeminiError(e, "از بانک کارت‌های داخلی استفاده کنید."))
         }
     }
 
@@ -441,7 +480,7 @@ class GeminiCardGenerator {
     private fun twentyQConfig(level: ThinkingLevel) = generationConfig {
         responseMimeType = "application/json"
         responseSchema = twentyQSchema
-        maxOutputTokens = 2048
+        maxOutputTokens = 4096
         thinkingConfig = thinkingConfig { thinkingLevel = level }
     }
 
@@ -483,7 +522,7 @@ class GeminiCardGenerator {
             throw e
         } catch (e: Exception) {
             Log.e(TAG, "Failed generating 20Q card", e)
-            AiCardResult.Error("اتصال به Gemini برقرار نشد؛ بازی آفلاین آماده است.")
+            AiCardResult.Error(formatGeminiError(e, "بازی آفلاین آماده است."))
         }
     }
 }

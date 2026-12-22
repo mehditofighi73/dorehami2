@@ -44,23 +44,31 @@ fun configureAppCheck(context: Context, intent: Intent?) {
             )
             Log.d(TAG, "DebugAppCheckProviderFactory installed.")
         } else {
-            val resId = context.resources.getIdentifier(
-                RECAPTCHA_SITE_KEY_RES,
-                "string",
-                context.packageName
-            )
-            if (resId != 0) {
-                val siteKey = context.getString(resId)
-                if (siteKey.isNotBlank()) {
-                    FirebaseAppCheck.getInstance().installAppCheckProviderFactory(
-                        RecaptchaAppCheckProviderFactory.getInstance(siteKey)
-                    )
-                    Log.d(TAG, "RecaptchaAppCheckProviderFactory installed.")
-                } else {
-                    Log.e(TAG, "recaptcha_site_key resource string is blank.")
-                }
+            val envSiteKey = BuildConfig.RECAPTCHA_SITE_KEY.trim()
+            if (envSiteKey.isNotEmpty()) {
+                FirebaseAppCheck.getInstance().installAppCheckProviderFactory(
+                    RecaptchaAppCheckProviderFactory.getInstance(envSiteKey)
+                )
+                Log.d(TAG, "RecaptchaAppCheckProviderFactory installed from BuildConfig.RECAPTCHA_SITE_KEY.")
             } else {
-                Log.e(TAG, "recaptcha_site_key string resource not found in package.")
+                val resId = context.resources.getIdentifier(
+                    RECAPTCHA_SITE_KEY_RES,
+                    "string",
+                    context.packageName
+                )
+                if (resId != 0) {
+                    val siteKey = context.getString(resId).trim()
+                    if (siteKey.isNotEmpty()) {
+                        FirebaseAppCheck.getInstance().installAppCheckProviderFactory(
+                            RecaptchaAppCheckProviderFactory.getInstance(siteKey)
+                        )
+                        Log.d(TAG, "RecaptchaAppCheckProviderFactory installed from recaptcha_site_key resource.")
+                    } else {
+                        Log.e(TAG, "recaptcha_site_key resource string is blank.")
+                    }
+                } else {
+                    Log.e(TAG, "recaptcha_site_key string resource not found in package.")
+                }
             }
         }
     } catch (e: Exception) {
