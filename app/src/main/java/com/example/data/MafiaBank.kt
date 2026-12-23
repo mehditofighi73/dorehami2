@@ -91,9 +91,11 @@ object MafiaLogic {
     /**
      * Builds a balanced role list for 4–12 players and assigns them randomly.
      */
+    fun supportsPlayerCount(count: Int): Boolean = count in 4..12
+
     fun dealRoles(players: List<Player>, scenario: MafiaScenario): Map<String, MafiaRole> {
         val count = players.size
-        if (count == 0) return emptyMap()
+        if (!supportsPlayerCount(count)) return emptyMap()
 
         val roles = mutableListOf<MafiaRole>()
         val mafiaCount = when {
