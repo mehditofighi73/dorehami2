@@ -56,6 +56,25 @@ class PatooghLogicTest {
     }
 
     @Test
+    fun `deck manager keeps requested batch size without in-batch repeats across reshuffle`() {
+        val items = listOf("الف", "ب", "پ", "ت")
+        val deck = DeckManager(items)
+
+        val firstPass = deck.drawMultiple(3)
+        assertEquals(3, firstPass.size)
+        assertEquals(3, firstPass.toSet().size)
+
+        // Only one card remains in the current cycle. The next batch must still
+        // contain three distinct cards after the deck is reshuffled.
+        val nextBatch = deck.drawMultiple(3)
+        assertEquals(3, nextBatch.size)
+        assertEquals(3, nextBatch.toSet().size)
+
+        assertEquals(4, deck.allItems().toSet().size)
+        assertTrue(deck.drawMultiple(0).isEmpty())
+    }
+
+    @Test
     fun `deck manager supports inserting to front and removing cards`() {
         val deck = DeckManager(listOf("یک", "دو", "سه"))
         deck.addFreshCard("کارت تازه", toFront = true)
