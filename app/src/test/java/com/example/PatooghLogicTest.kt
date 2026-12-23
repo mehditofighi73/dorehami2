@@ -56,6 +56,24 @@ class PatooghLogicTest {
     }
 
     @Test
+    fun `deck manager never repeats within a partial multi-card draw`() {
+        val items = listOf("الف", "ب", "پ", "ت")
+        val deck = DeckManager(items)
+
+        val firstPass = deck.drawMultiple(3)
+        assertEquals(3, firstPass.size)
+        assertEquals(3, firstPass.toSet().size)
+
+        val lastCard = deck.drawMultiple(3)
+        assertEquals(1, lastCard.size)
+        assertTrue(lastCard.none { it in firstPass })
+
+        val nextPass = deck.drawMultiple(3)
+        assertEquals(3, nextPass.size)
+        assertEquals(3, nextPass.toSet().size)
+    }
+
+    @Test
     fun `deck manager supports inserting to front and removing cards`() {
         val deck = DeckManager(listOf("یک", "دو", "سه"))
         deck.addFreshCard("کارت تازه", toFront = true)
