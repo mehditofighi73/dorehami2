@@ -32,6 +32,9 @@ import com.example.data.TaarofScenario
 import com.example.data.TraditionalGamesBank
 import com.example.data.TwentyQItem
 import com.example.data.ChistanItem
+import com.example.data.HostPersona
+import com.example.data.NewGamesBank
+import com.example.data.PartyNightPlan
 import com.example.ui.theme.AppThemeMode
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -44,6 +47,7 @@ sealed interface AppScreen {
     data object Home : AppScreen
     data object Players : AppScreen
     data object CustomCards : AppScreen
+    data object PartyPlanner : AppScreen
     data object NightReport : AppScreen
     data class PenaltyWheel(val suggestedLoserId: String? = null) : AppScreen
     data class Rules(val gameId: GameId) : AppScreen
@@ -73,6 +77,10 @@ data class PatooghUiState(
     val customPack: CustomCardPack = CustomCardPack(),
     val showOnboarding: Boolean = false,
     val hostIndex: Int = 0,
+    val hostPersona: HostPersona = HostPersona.MIRZA,
+    val activePartyPlan: PartyNightPlan? = null,
+    val partyStageIndex: Int = 0,
+    val forbiddenWords: List<String> = NewGamesBank.forbiddenWordSets.first(),
 )
 
 private const val MAX_SAVED_GROUPS = 20
@@ -146,11 +154,13 @@ class PatooghViewModel(application: Application) : AndroidViewModel(application)
 
     fun navigateTo(screen: AppScreen) {
         sound.playTombak()
+        val state = _uiState.value
         val line = when (screen) {
-            is AppScreen.Home -> NaqqalComments.pickHomeGreeting()
+            is AppScreen.Home -> NaqqalComments.pickSmartComment(state.players, state.matchHistory.size, state.hostPersona)
             is AppScreen.PenaltyWheel -> NaqqalComments.pickPenaltyLine()
             is AppScreen.Playing -> NaqqalComments.pickRoundStart()
-            else -> _uiState.value.naqqalLine
+            is AppScreen.PartyPlanner -> "بگو چه جمعی و چقدر وقت دارید تا برنامه‌ی امشب رو بچینم!"
+            else -> state.naqqalLine
         }
         _uiState.update {
             it.copy(
@@ -159,6 +169,46 @@ class PatooghViewModel(application: Application) : AndroidViewModel(application)
                 geminiStatus = GeminiStatus.Idle,
                 hafezAiStatus = GeminiStatus.Idle,
             )
+        }
+    }
+
+    fun cycleHostPersona() {
+        sound.playTick()
+        _uiState.update { state ->
+            val all = HostPersona.entries
+            val next = all[(all.indexOf(state.hostPersona) + 1) % all.size]
+            val line = NaqqalComments.pickSmartComment(state.players, state.matchHistory.size, next)
+            state.copy(hostPersona = next, naqqalLine = line)
+        }
+    }
+
+    fun savePartyPlan(plan: PartyNightPlan) {
+        _uiState.update {
+            it.copy(
+                activePartyPlan = plan,
+                partyStageIndex = 0,
+                naqqalLine = "برنامه‌ی امشب آماده‌ست! از مرحله‌ی اول شروع کنید ✨",
+            )
+        }
+    }
+
+    fun clearPartyPlan() {
+        _uiState.update { it.copy(activePartyPlan = null, partyStageIndex = 0) }
+    }
+
+    fun advancePartyStage() {
+        _uiState.update { state ->
+            val max = state.activePartyPlan?.stages?.size ?: 0
+            val next = (state.partyStageIndex + 1).coerceAtMost(max)
+            state.copy(partyStageIndex = next)
+        }
+    }
+
+    fun rotateForbiddenWords() {
+        _uiState.update { state ->
+            val nextSet = NewGamesBank.forbiddenWordSets.filter { it != state.forbiddenWords }.randomOrNull()
+                ?: NewGamesBank.forbiddenWordSets.first()
+            state.copy(forbiddenWords = nextSet)
         }
     }
 

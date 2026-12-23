@@ -45,14 +45,18 @@ import com.example.ui.games.HaftSangGame
 import com.example.ui.games.MosharehGame
 import com.example.ui.games.NaqqaliGame
 import com.example.ui.games.PantomimeGame
+import com.example.ui.games.PatoghCourtGame
+import com.example.ui.games.SecretMissionGame
 import com.example.ui.games.ShahDozdVazirGame
 import com.example.ui.games.ShahnamehTonightGame
 import com.example.ui.games.TaarofBattleGame
+import com.example.ui.games.TimeBombGame
 import com.example.ui.games.TwentyQuestionsGame
 import com.example.ui.games.UninvitedGuestGame
 import com.example.ui.screens.CustomCardsScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.NightReportScreen
+import com.example.ui.screens.PartyPlannerScreen
 import com.example.ui.screens.PenaltyWheelScreen
 import com.example.ui.screens.PlayersScreen
 import com.example.ui.theme.PatooghTheme
@@ -121,6 +125,10 @@ private fun PatooghApp(vm: PatooghViewModel) {
                                 onToggleVibration = vm::toggleVibration,
                                 onAdvanceHost = vm::advanceHost,
                                 onQuickMatch = vm::startQuickMatch,
+                                onOpenPartyPlanner = { vm.navigateTo(AppScreen.PartyPlanner) },
+                                onCycleHostPersona = vm::cycleHostPersona,
+                                hostBannerTitle = "${state.hostPersona.emoji} ${state.hostPersona.label} می‌گه: (لمس برای تغییر لحن)",
+                                hasActivePartyPlan = state.activePartyPlan != null,
                                 onOpenPlayers = { vm.navigateTo(AppScreen.Players) },
                                 onOpenCustomCards = { vm.navigateTo(AppScreen.CustomCards) },
                                 onOpenPenaltyWheel = { vm.navigateTo(AppScreen.PenaltyWheel()) },
@@ -128,6 +136,26 @@ private fun PatooghApp(vm: PatooghViewModel) {
                                 onSelectGame = { game -> vm.navigateTo(AppScreen.Rules(game)) },
                             )
                         }
+
+                        is AppScreen.PartyPlanner -> PartyPlannerScreen(
+                            players = state.players,
+                            activePlan = state.activePartyPlan,
+                            currentStageIndex = state.partyStageIndex,
+                            recentGameTitles = state.matchHistory.map { it.gameTitle },
+                            forbiddenWords = state.forbiddenWords,
+                            sound = vm.sound,
+                            themeMode = state.settings.themeMode,
+                            soundEnabled = state.settings.soundEnabled,
+                            onBack = vm::navigateBack,
+                            onToggleTheme = vm::toggleTheme,
+                            onToggleSound = vm::toggleSound,
+                            onSavePlan = vm::savePartyPlan,
+                            onClearPlan = vm::clearPartyPlan,
+                            onAdvanceStage = vm::advancePartyStage,
+                            onPlayGame = { gameId -> vm.navigateTo(AppScreen.Rules(gameId)) },
+                            onRotateForbiddenWords = vm::rotateForbiddenWords,
+                            onOpenNightReport = { vm.navigateTo(AppScreen.NightReport) },
+                        )
 
                         is AppScreen.Players -> PlayersScreen(
                             players = state.players,
@@ -393,6 +421,43 @@ private fun PatooghApp(vm: PatooghViewModel) {
                                 players = state.players,
                                 drawThreeWords = vm::getThreeNaqqaliWords,
                                 drawOpening = vm::getNaqqaliOpening,
+                                sound = vm.sound,
+                                themeMode = state.settings.themeMode,
+                                soundEnabled = state.settings.soundEnabled,
+                                onBack = requestExitGame,
+                                onToggleTheme = vm::toggleTheme,
+                                onToggleSound = vm::toggleSound,
+                                onAddScore = vm::addScore,
+                                onRecordMatch = vm::recordMatch,
+                            )
+
+                            GameId.SECRET_MISSION -> SecretMissionGame(
+                                players = state.players,
+                                sound = vm.sound,
+                                themeMode = state.settings.themeMode,
+                                soundEnabled = state.settings.soundEnabled,
+                                onBack = requestExitGame,
+                                onToggleTheme = vm::toggleTheme,
+                                onToggleSound = vm::toggleSound,
+                                onAddScores = vm::addScores,
+                                onRecordMatch = vm::recordMatch,
+                            )
+
+                            GameId.PATOGH_COURT -> PatoghCourtGame(
+                                players = state.players,
+                                sound = vm.sound,
+                                themeMode = state.settings.themeMode,
+                                soundEnabled = state.settings.soundEnabled,
+                                onBack = requestExitGame,
+                                onToggleTheme = vm::toggleTheme,
+                                onToggleSound = vm::toggleSound,
+                                onAddScores = vm::addScores,
+                                onRecordMatch = vm::recordMatch,
+                                onOpenPenaltyWheel = { loserId -> vm.navigateTo(AppScreen.PenaltyWheel(loserId)) },
+                            )
+
+                            GameId.TIME_BOMB -> TimeBombGame(
+                                players = state.players,
                                 sound = vm.sound,
                                 themeMode = state.settings.themeMode,
                                 soundEnabled = state.settings.soundEnabled,

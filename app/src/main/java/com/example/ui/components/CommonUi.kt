@@ -136,11 +136,17 @@ fun PatooghTopBar(
 @Composable
 fun NaqqalBanner(
     text: String,
+    hostTitle: String = "میرزا پاتوق می‌گه:",
+    onClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val palette = PatooghColors.current
     Surface(
-        modifier = modifier.fillMaxWidth(),
+        onClick = { onClick?.invoke() },
+        enabled = onClick != null,
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("mirza_host_banner"),
         color = palette.surfaceElevated.copy(alpha = 0.88f),
         shape = RoundedCornerShape(18.dp),
         border = BorderStroke(1.dp, palette.borderAccent.copy(alpha = 0.45f)),
@@ -159,14 +165,14 @@ fun NaqqalBanner(
             ) {
                 Icon(
                     imageVector = Icons.Rounded.RecordVoiceOver,
-                    contentDescription = "نقال",
+                    contentDescription = "میرزا پاتوق",
                     tint = palette.primary,
                     modifier = Modifier.size(18.dp),
                 )
             }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "نقال می‌گه:",
+                    text = hostTitle,
                     style = MaterialTheme.typography.labelMedium,
                     color = palette.primaryLight,
                 )

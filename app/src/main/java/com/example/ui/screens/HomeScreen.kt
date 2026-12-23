@@ -83,6 +83,10 @@ fun HomeScreen(
     onToggleVibration: () -> Unit,
     onAdvanceHost: () -> Unit = {},
     onQuickMatch: () -> Unit = {},
+    onOpenPartyPlanner: () -> Unit = {},
+    onCycleHostPersona: () -> Unit = {},
+    hostBannerTitle: String = "🫖 میرزا پاتوق می‌گه: (لمس برای تغییر لحن)",
+    hasActivePartyPlan: Boolean = false,
     onOpenPlayers: () -> Unit,
     onOpenCustomCards: () -> Unit,
     onOpenPenaltyWheel: () -> Unit,
@@ -93,6 +97,9 @@ fun HomeScreen(
     val palette = PatooghColors.current
     val mainGames = remember {
         listOf(
+            GameId.SECRET_MISSION,
+            GameId.PATOGH_COURT,
+            GameId.TIME_BOMB,
             GameId.GOL_YA_POOCH,
             GameId.SHAH_DOZD_VAZIR,
             GameId.TWENTY_QUESTIONS,
@@ -147,7 +154,7 @@ fun HomeScreen(
                         modifier = Modifier.size(168.dp),
                     )
                     Text(
-                        text = "پاتوق",
+                        text = "پاتوق ۲",
                         style = MaterialTheme.typography.displayLarge.copy(fontSize = 46.sp),
                         color = palette.primary,
                     )
@@ -288,9 +295,66 @@ fun HomeScreen(
                 }
             }
 
-            // Naqqal Storyteller Commentary
+            // Mirza Patogh Smart Host Banner (tap to cycle persona & commentary)
             item {
-                NaqqalBanner(text = naqqalLine)
+                NaqqalBanner(
+                    text = naqqalLine,
+                    hostTitle = hostBannerTitle,
+                    onClick = onCycleHostPersona,
+                )
+            }
+
+            // Flagship «امشب رو بسپر به پاتوق» Party Conductor Banner
+            item {
+                Surface(
+                    onClick = onOpenPartyPlanner,
+                    shape = RoundedCornerShape(22.dp),
+                    color = palette.surfaceElevated,
+                    border = BorderStroke(2.dp, palette.secondaryLight),
+                    shadowElevation = 6.dp,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("home_party_planner_button"),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(
+                                Brush.horizontalGradient(
+                                    listOf(
+                                        palette.secondary.copy(alpha = 0.28f),
+                                        palette.surfaceElevated,
+                                        palette.primary.copy(alpha = 0.18f),
+                                    )
+                                )
+                            )
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(palette.secondary.copy(alpha = 0.22f)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text("✨", fontSize = 26.sp)
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = if (hasActivePartyPlan) "ادامه‌ی برنامه‌ی امشب با پاتوق" else "امشب رو بسپر به پاتوق!",
+                                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                                color = palette.secondaryLight,
+                            )
+                            Text(
+                                text = "چیدمان خودکار بازی‌ها بر اساس جمع، حال‌وهوا و زمان + کلمه‌ی ممنوعه",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = palette.textSecondary,
+                            )
+                        }
+                    }
+                }
             }
 
             // Quick Starter Picker & End-of-Night Report Row
@@ -633,7 +697,7 @@ fun HomeScreen(
                                     }
                                 }
                                 Text(
-                                    text = "این خاطره مال کیست؟ ۲۴ سؤال خانوادگی، طومار آخر شب و بدون اینترنت",
+                                    text = "فصل‌های موضوعی، سبک‌های روایت طنز/حماسی، طومار امشب و کاملاً آفلاین",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = palette.textSecondary,
                                 )
@@ -654,9 +718,9 @@ fun HomeScreen(
                     rowGames.forEach { game ->
                         GameTileCard(
                             game = game,
-                            isNew = game == GameId.GOL_YA_POOCH ||
-                                game == GameId.SHAH_DOZD_VAZIR ||
-                                game == GameId.TWENTY_QUESTIONS,
+                            isNew = game == GameId.SECRET_MISSION ||
+                                game == GameId.PATOGH_COURT ||
+                                game == GameId.TIME_BOMB,
                             onClick = { onSelectGame(game) },
                             modifier = Modifier.weight(1f),
                         )

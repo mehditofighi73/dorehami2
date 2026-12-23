@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -63,8 +65,10 @@ import androidx.compose.ui.unit.sp
 import com.example.core.SoundEngine
 import com.example.core.toFa
 import com.example.data.GameId
+import com.example.data.NarrationStyle
 import com.example.data.Player
 import com.example.data.ShahnamehBank
+import com.example.data.ShahnamehChapter
 import com.example.ui.components.PatooghTopBar
 import com.example.ui.theme.AppThemeMode
 import com.example.ui.theme.PatooghColors
@@ -87,6 +91,7 @@ private data class MemoryEntry(
 
 private const val QUESTIONS_PER_PLAYER = 2
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ShahnamehTonightGame(
     players: List<Player>,
@@ -106,7 +111,11 @@ fun ShahnamehTonightGame(
     val accent = GameId.SHAHNAMEH_TONIGHT.accentColor
 
     // Strictly in-memory session data (never persisted to SharedPreferences or cloud).
-    val allPrompts = remember(extraPrompts) { (ShahnamehBank.prompts + extraPrompts).distinct() }
+    var selectedChapter by remember { mutableStateOf(ShahnamehChapter.ALL) }
+    var selectedStyle by remember { mutableStateOf(NarrationStyle.PLAIN) }
+    val allPrompts = remember(extraPrompts, selectedChapter) {
+        (ShahnamehBank.promptsFor(selectedChapter) + extraPrompts).distinct()
+    }
     val promptDeck = remember(allPrompts) { mutableStateListOf<String>().apply { addAll(allPrompts.shuffled()) } }
     val entries = remember { mutableStateListOf<MemoryEntry>() }
     val sessionScores = remember { mutableStateMapOf<String, Int>() }
@@ -213,7 +222,7 @@ fun ShahnamehTonightGame(
 
     Column(modifier = Modifier.fillMaxSize()) {
         PatooghTopBar(
-            title = "شاهنامه‌ی امشب",
+            title = "شاهنامه‌ی امشب ۲",
             themeMode = themeMode,
             soundEnabled = soundEnabled,
             onBack = onBack,
@@ -300,6 +309,60 @@ fun ShahnamehTonightGame(
                                 color = palette.textSecondary,
                                 textAlign = TextAlign.Center,
                             )
+                        }
+                    }
+
+                    if (collectPlayerIdx == 0 && entries.isEmpty()) {
+                        Surface(
+                            shape = RoundedCornerShape(18.dp),
+                            color = palette.surface.copy(alpha = 0.94f),
+                            border = BorderStroke(1.dp, palette.borderAccent.copy(alpha = 0.45f)),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Text(
+                                    text = "فصل موضوعی امشب:",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = palette.primaryLight,
+                                )
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    ShahnamehBank.chapters.forEach { ch ->
+                                        val selected = selectedChapter == ch
+                                        Surface(
+                                            onClick = {
+                                                sound.playTick()
+                                                selectedChapter = ch
+                                            },
+                                            shape = RoundedCornerShape(50.dp),
+                                            color = if (selected) accent else palette.surfaceElevated,
+                                            border = BorderStroke(
+                                                1.dp,
+                                                if (selected) accent else palette.borderAccent.copy(alpha = 0.35f),
+                                            ),
+                                            modifier = Modifier.height(48.dp),
+                                        ) {
+                                            Box(
+                                                modifier = Modifier.padding(horizontal = 12.dp),
+                                                contentAlignment = Alignment.Center,
+                                            ) {
+                                                Text(
+                                                    text = "${ch.emoji} ${ch.label}",
+                                                    style = MaterialTheme.typography.labelMedium.copy(
+                                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                                                    ),
+                                                    color = if (selected) palette.backgroundDeep else palette.textPrimary,
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
 
@@ -509,12 +572,51 @@ fun ShahnamehTonightGame(
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
                                 Text(
-                                    text = "«${chapter.answer}»",
+                                    text = ShahnamehBank.narrateOffline(chapter.answer, selectedStyle),
                                     style = MaterialTheme.typography.headlineMedium,
                                     color = palette.textPrimary,
                                     textAlign = TextAlign.Center,
                                     modifier = Modifier.padding(18.dp),
                                 )
+                            }
+                            Text(
+                                text = "سبک روایت (کاملاً آفلاین و محرمانه):",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = palette.secondaryLight,
+                            )
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                ShahnamehBank.narrationStyles.forEach { st ->
+                                    val active = selectedStyle == st
+                                    Surface(
+                                        onClick = {
+                                            sound.playTick()
+                                            selectedStyle = st
+                                        },
+                                        shape = RoundedCornerShape(50.dp),
+                                        color = if (active) palette.secondary.copy(alpha = 0.28f) else palette.surface,
+                                        border = BorderStroke(
+                                            1.dp,
+                                            if (active) palette.secondaryLight else palette.borderAccent.copy(alpha = 0.3f),
+                                        ),
+                                        modifier = Modifier.height(48.dp),
+                                    ) {
+                                        Box(
+                                            modifier = Modifier.padding(horizontal = 10.dp),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            Text(
+                                                text = "${st.emoji} ${st.label}",
+                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                    fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
+                                                ),
+                                                color = if (active) palette.secondaryLight else palette.textPrimary,
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
