@@ -617,7 +617,9 @@ class PatooghViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun awardSingleMatchWinner(playerId: String, rawDelta: Int) {
-        if (_uiState.value.settings.starScoringEnabled && rawDelta > 0) {
+        // Positive single-winner awards must pass through the shared scoring pipeline so
+        // the one-shot Golden Round multiplier also works when star scoring is disabled.
+        if (rawDelta > 0) {
             awardMatchScores(mapOf(playerId to rawDelta))
         } else {
             addScore(playerId, rawDelta)
