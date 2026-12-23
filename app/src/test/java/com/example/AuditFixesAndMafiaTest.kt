@@ -70,6 +70,16 @@ class AuditFixesAndMafiaTest {
     @Test
     fun mafiaLogic_dealsBalancedRolesAndEvaluatesWinConditions() {
         val sixPlayers = (1..6).map { Player(id = "p$it", name = "بازیکن $it", avatar = "🧿") }
+        val thirteenPlayers = (1..13).map {
+            Player(id = "p$it", name = "بازیکن $it", avatar = "🧿")
+        }
+        assertTrue(MafiaLogic.supportsPlayerCount(4))
+        assertTrue(MafiaLogic.supportsPlayerCount(12))
+        assertFalse(MafiaLogic.supportsPlayerCount(3))
+        assertFalse(MafiaLogic.supportsPlayerCount(13))
+        assertTrue(MafiaLogic.dealRoles(sixPlayers.take(3), MafiaScenario.CLASSIC).isEmpty())
+        assertTrue(MafiaLogic.dealRoles(thirteenPlayers, MafiaScenario.CLASSIC).isEmpty())
+
         val roles = MafiaLogic.dealRoles(sixPlayers, MafiaScenario.CLASSIC)
 
         assertEquals(6, roles.size)
