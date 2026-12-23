@@ -269,7 +269,18 @@ fun MafiaNarratorGame(
                         }
                     }
 
+                    if (!MafiaLogic.supportsPlayerCount(players.size)) {
+                        Text(
+                            text = "برای اجرای مافیا به ۴ تا ۱۲ بازیکن نیاز است؛ تعداد فعلی: ${players.size.toFa()}.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = palette.dangerLight,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+
                     Button(
+                        enabled = MafiaLogic.supportsPlayerCount(players.size),
                         onClick = {
                             sound.playTombak()
                             roleMap = MafiaLogic.dealRoles(players, scenario)
