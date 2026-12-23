@@ -74,6 +74,28 @@ class AuditFixesAndMafiaTest {
     }
 
     @Test
+    fun goldenRound_appliesToSingleWinnerWhenStarScoringIsDisabled() {
+        val app = ApplicationProvider.getApplicationContext<android.app.Application>()
+        app.getSharedPreferences("patoogh_local_storage", android.content.Context.MODE_PRIVATE)
+            .edit()
+            .clear()
+            .commit()
+        LocalStorage(app).saveSettings(AppSettings(starScoringEnabled = false))
+
+        val vm = PatooghViewModel(app).also {
+            it.sound.soundEnabled = false
+            it.sound.vibrationEnabled = false
+        }
+        val winner = vm.uiState.value.players.first()
+        vm.toggleGoldenRound()
+        vm.awardSingleMatchWinner(winner.id, 5)
+
+        val updatedWinner = vm.uiState.value.players.first { it.id == winner.id }
+        assertEquals(winner.score + 10, updatedWinner.score)
+        assertFalse(vm.uiState.value.settings.goldenRoundEnabled)
+    }
+
+    @Test
     fun mafiaLogic_dealsBalancedRolesAndEvaluatesWinConditions() {
         val sixPlayers = (1..6).map { Player(id = "p$it", name = "بازیکن $it", avatar = "🧿") }
         val thirteenPlayers = (1..13).map {
