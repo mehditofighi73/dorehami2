@@ -114,6 +114,7 @@ fun HaftSangGame(
     geminiStatus: GeminiStatus,
     freshCardCount: Int,
     onGenerateFreshCard: () -> Unit,
+    aiFeaturesEnabled: Boolean = false,
     sound: SoundEngine,
     themeMode: AppThemeMode,
     soundEnabled: Boolean,
@@ -512,23 +513,25 @@ fun HaftSangGame(
                         }
                     }
 
-                    OutlinedButton(
-                        onClick = onGenerateFreshCard,
-                        enabled = geminiStatus !is GeminiStatus.Loading,
-                        shape = RoundedCornerShape(16.dp),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = palette.secondaryLight)
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            text = if (geminiStatus is GeminiStatus.Loading) "در حال ساخت کارت هفت‌سنگ..." else "کارت تازه هفت‌سنگ با Gemini",
-                            color = palette.secondaryLight,
-                        )
-                    }
-                    if (geminiStatus is GeminiStatus.Success) {
-                        Text(geminiStatus.message, color = palette.success, style = MaterialTheme.typography.bodyMedium)
-                    } else if (geminiStatus is GeminiStatus.Error) {
-                        Text(geminiStatus.message, color = palette.primaryLight, style = MaterialTheme.typography.bodyMedium)
+                    if (aiFeaturesEnabled) {
+                        OutlinedButton(
+                            onClick = onGenerateFreshCard,
+                            enabled = geminiStatus !is GeminiStatus.Loading,
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = palette.secondaryLight)
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = if (geminiStatus is GeminiStatus.Loading) "در حال ساخت کارت هفت‌سنگ..." else "کارت تازه هفت‌سنگ با Gemini",
+                                color = palette.secondaryLight,
+                            )
+                        }
+                        if (geminiStatus is GeminiStatus.Success) {
+                            Text(geminiStatus.message, color = palette.success, style = MaterialTheme.typography.bodyMedium)
+                        } else if (geminiStatus is GeminiStatus.Error) {
+                            Text(geminiStatus.message, color = palette.primaryLight, style = MaterialTheme.typography.bodyMedium)
+                        }
                     }
 
                     Button(

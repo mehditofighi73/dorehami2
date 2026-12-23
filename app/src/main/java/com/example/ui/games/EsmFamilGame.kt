@@ -72,6 +72,7 @@ fun EsmFamilGame(
     freshCrazyCategories: List<String>?,
     freshCrazyCount: Int,
     onGenerateCrazyCategories: () -> Unit,
+    aiFeaturesEnabled: Boolean = false,
     sound: SoundEngine,
     themeMode: AppThemeMode,
     soundEnabled: Boolean,
@@ -190,7 +191,7 @@ fun EsmFamilGame(
                         }
                     }
 
-                    OutlinedButton(
+                    if (aiFeaturesEnabled) OutlinedButton(
                         onClick = onGenerateCrazyCategories,
                         enabled = geminiStatus !is GeminiStatus.Loading,
                         border = BorderStroke(1.5.dp, palette.secondaryLight.copy(alpha = 0.7f)),

@@ -137,3 +137,25 @@ val SadehPalette = PatooghPalette(
     steamColor = Color(0xFFFED7AA),
     isYalda = false,
 )
+
+// --- Shab-e Khamoushi (True Black OLED Power-Outage / Battery-Saver) Palette ---
+val BlackoutPalette = PatooghPalette(
+    background = Color(0xFF000000),
+    backgroundDeep = Color(0xFF000000),
+    surface = Color(0xFF0A0A0A),
+    surfaceElevated = Color(0xFF141414),
+    primary = Color(0xFFFBBF24),
+    primaryLight = Color(0xFFFDE68A),
+    secondary = Color(0xFFF59E0B),
+    secondaryLight = Color(0xFFFCD34D),
+    danger = Color(0xFFEF4444),
+    dangerLight = Color(0xFFFCA5A5),
+    success = Color(0xFF4ADE80),
+    textPrimary = Color(0xFFFFF8E1),
+    textSecondary = Color(0xFFD6C59C),
+    borderAccent = Color(0xFF92400E),
+    patternTint = Color(0xFF000000),
+    steamColor = Color(0xFFFDE68A),
+    isYalda = false,
+)
+

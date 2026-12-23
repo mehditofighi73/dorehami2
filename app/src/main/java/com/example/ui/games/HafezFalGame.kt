@@ -63,6 +63,7 @@ fun HafezFalGame(
     hafezAiStatus: GeminiStatus,
     onGenerateInterpretation: (HafezCouplet) -> Unit,
     onClearInterpretation: () -> Unit,
+    aiFeaturesEnabled: Boolean = false,
     sound: SoundEngine,
     themeMode: AppThemeMode,
     soundEnabled: Boolean,
@@ -232,8 +233,8 @@ fun HafezFalGame(
                     }
                 }
 
-                // Optional humorous AI interpretation via Gemini
-                OutlinedButton(
+                // Optional humorous AI interpretation via Gemini (hidden when offline-only mode is active)
+                if (aiFeaturesEnabled) OutlinedButton(
                     onClick = { onGenerateInterpretation(fal) },
                     enabled = hafezAiStatus !is GeminiStatus.Loading,
                     border = BorderStroke(1.5.dp, palette.secondaryLight.copy(alpha = 0.75f)),
@@ -257,7 +258,7 @@ fun HafezFalGame(
                         Text("تعبیر طنز با Gemini (اختیاری)", color = palette.secondaryLight)
                     }
                 }
-                when (hafezAiStatus) {
+                if (aiFeaturesEnabled) when (hafezAiStatus) {
                     is GeminiStatus.Success -> Surface(
                         shape = RoundedCornerShape(18.dp),
                         color = palette.secondary.copy(alpha = 0.16f),

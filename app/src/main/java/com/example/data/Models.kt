@@ -103,7 +103,7 @@ enum class GameId(
     ),
     TAAROF_BATTLE(
         title = "نبرد تعارف",
-        subtitle = "قابله‌تان نیست!",
+        subtitle = "قابلی نداره!",
         emoji = "🫖",
         minPlayers = 2,
         ruleLines = listOf(
@@ -230,6 +230,20 @@ enum class GameId(
         recommendedMax = 8,
         isFeatured = true,
     ),
+    MAFIA_NARRATOR(
+        title = "راوی مافیا",
+        subtitle = "مافیای آفلاین با یک گوشی",
+        emoji = "🕶️",
+        minPlayers = 4,
+        ruleLines = listOf(
+            "سناریو را انتخاب کنید (سریع خانوادگی یا کلاسیک)؛ گوشی دست‌به‌دست می‌شود تا هر نفر نقش مخفی‌اش را ببیند.",
+            "در فاز شب، راوی روی گوشی قدم‌به‌قدم پیش می‌رود: انتخاب مافیا، نجات دکتر و استعلام کارآگاه با نتیجه‌ی فوری.",
+            "در روز با تایمر بحث کنید و رأی خروج بدهید؛ بازی خودش شرط برد شهروند یا مافیا را تشخیص می‌دهد!"
+        ),
+        accentHex = 0xFFE11D48,
+        recommendedMax = 12,
+        isFeatured = true,
+    ),
     HAFEZ_FAL(
         title = "فال حافظ",
         subtitle = "ضمیمه‌ی شب‌نشینی",
@@ -297,6 +311,9 @@ data class AppSettings(
     val themeMode: AppThemeMode = AppThemeMode.GHAHVEKHANEH,
     val soundEnabled: Boolean = true,
     val vibrationEnabled: Boolean = true,
+    val aiFeaturesEnabled: Boolean = false,
+    val starScoringEnabled: Boolean = true,
+    val tonightStake: String = "",
 )
 
 /**
@@ -361,4 +378,35 @@ object ScoreNormalization {
         }
     }
 }
+
+/**
+ * Fair Star Scoring across wildly different game point scales (e.g., Esm-Famil 60 vs Time Bomb 8).
+ * Ranks positive deltas inside a single match: 1st tier = 3⭐, 2nd tier = 2⭐, others who scored = 1⭐.
+ * Ties in raw points always receive the same star award.
+ */
+object StarScoring {
+    val presetStakes: List<String> = listOf(
+        "ریختن چای امشب ☕",
+        "شستن ظرف‌ها 🧽",
+        "بستنی برای جمع 🍦",
+        "شیرینی دورهمی 🍰",
+        "انتخاب فیلم بعدی 🎬",
+    )
+
+    fun toStars(rawDeltas: Map<String, Int>): Map<String, Int> {
+        val positive = rawDeltas.filterValues { it > 0 }
+        if (positive.isEmpty()) return emptyMap()
+        val distinctDesc = positive.values.distinct().sortedDescending()
+        val firstScore = distinctDesc.getOrNull(0)
+        val secondScore = distinctDesc.getOrNull(1)
+        return positive.mapValues { (_, raw) ->
+            when {
+                raw == firstScore -> 3
+                raw == secondScore -> 2
+                else -> 1
+            }
+        }
+    }
+}
+
 

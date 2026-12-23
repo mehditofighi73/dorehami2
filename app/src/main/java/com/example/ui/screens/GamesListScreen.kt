@@ -68,7 +68,8 @@ private enum class GameCategoryFilter(val label: String) {
 
 private fun matchesFilter(game: GameId, filter: GameCategoryFilter): Boolean = when (filter) {
     GameCategoryFilter.ALL -> true
-    GameCategoryFilter.FEATURED -> game == GameId.SHAHNAMEH_TONIGHT ||
+    GameCategoryFilter.FEATURED -> game == GameId.MAFIA_NARRATOR ||
+        game == GameId.SHAHNAMEH_TONIGHT ||
         game == GameId.SECRET_MISSION ||
         game == GameId.PATOGH_COURT ||
         game == GameId.TIME_BOMB ||
@@ -80,7 +81,8 @@ private fun matchesFilter(game: GameId, filter: GameCategoryFilter): Boolean = w
         game == GameId.HAFT_SANG ||
         game == GameId.PATOGH_COURT ||
         game == GameId.TELEPHONE_WHISPER
-    GameCategoryFilter.BRAIN -> game == GameId.TWENTY_QUESTIONS ||
+    GameCategoryFilter.BRAIN -> game == GameId.MAFIA_NARRATOR ||
+        game == GameId.TWENTY_QUESTIONS ||
         game == GameId.UNINVITED_GUEST ||
         game == GameId.ESM_FAMIL ||
         game == GameId.MOSHAREH ||
@@ -112,6 +114,7 @@ fun GamesListScreen(
 
     val orderedGames = remember {
         listOf(
+            GameId.MAFIA_NARRATOR,
             GameId.SHAHNAMEH_TONIGHT,
             GameId.TELEPHONE_WHISPER,
             GameId.HAFT_SIN_COOP,
@@ -315,7 +318,8 @@ fun GamesListScreen(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         rowGames.forEach { game ->
-                            val isNew = game == GameId.TELEPHONE_WHISPER ||
+                            val isNew = game == GameId.MAFIA_NARRATOR ||
+                                game == GameId.TELEPHONE_WHISPER ||
                                 game == GameId.HAFT_SIN_COOP ||
                                 game == GameId.SECRET_MISSION ||
                                 game == GameId.PATOGH_COURT ||

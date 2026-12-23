@@ -43,6 +43,7 @@ import com.example.ui.games.GolYaPoochGame
 import com.example.ui.games.HafezFalGame
 import com.example.ui.games.HaftSangGame
 import com.example.ui.games.HaftSinCoopGame
+import com.example.ui.games.MafiaNarratorGame
 import com.example.ui.games.MosharehGame
 import com.example.ui.games.NaqqaliGame
 import com.example.ui.games.PantomimeGame
@@ -121,11 +122,17 @@ private fun PatooghApp(vm: PatooghViewModel) {
                                 themeMode = state.settings.themeMode,
                                 soundEnabled = state.settings.soundEnabled,
                                 vibrationEnabled = state.settings.vibrationEnabled,
+                                aiFeaturesEnabled = state.settings.aiFeaturesEnabled,
+                                starScoringEnabled = state.settings.starScoringEnabled,
+                                tonightStake = state.settings.tonightStake,
                                 naqqalLine = state.naqqalLine,
                                 sound = vm.sound,
                                 onToggleTheme = vm::toggleTheme,
                                 onToggleSound = vm::toggleSound,
                                 onToggleVibration = vm::toggleVibration,
+                                onToggleAiFeatures = vm::toggleAiFeatures,
+                                onToggleStarScoring = vm::toggleStarScoring,
+                                onSetTonightStake = vm::setTonightStake,
                                 onAdvanceHost = vm::advanceHost,
                                 onQuickMatch = vm::startQuickMatch,
                                 onOpenGamesList = { vm.navigateTo(AppScreen.GamesList) },
@@ -221,6 +228,8 @@ private fun PatooghApp(vm: PatooghViewModel) {
                                 groupName = activeGroupName,
                                 matchHistory = state.matchHistory,
                                 freshCardCount = state.freshCardCount + state.freshCrazyCount,
+                                tonightStake = state.settings.tonightStake,
+                                starScoringEnabled = state.settings.starScoringEnabled,
                                 sound = vm.sound,
                                 themeMode = state.settings.themeMode,
                                 soundEnabled = state.settings.soundEnabled,
@@ -267,7 +276,7 @@ private fun PatooghApp(vm: PatooghViewModel) {
                                     gameId = screen.gameId,
                                     playerCount = state.players.size,
                                     geminiStatus = state.geminiStatus,
-                                    onGenerateFreshCard = if (supportsGemini) {
+                                    onGenerateFreshCard = if (supportsGemini && state.settings.aiFeaturesEnabled) {
                                         {
                                             if (screen.gameId == GameId.ESM_FAMIL) vm.generateFreshCrazyCategories()
                                             else vm.generateFreshCardFor(screen.gameId)
@@ -289,7 +298,7 @@ private fun PatooghApp(vm: PatooghViewModel) {
                                 onBack = requestExitGame,
                                 onToggleTheme = vm::toggleTheme,
                                 onToggleSound = vm::toggleSound,
-                                onAddScores = vm::addScores,
+                                onAddScores = vm::awardMatchScores,
                                 onRecordMatch = vm::recordMatch,
                             )
 
@@ -301,7 +310,7 @@ private fun PatooghApp(vm: PatooghViewModel) {
                                 onBack = requestExitGame,
                                 onToggleTheme = vm::toggleTheme,
                                 onToggleSound = vm::toggleSound,
-                                onAddScores = vm::addScores,
+                                onAddScores = vm::awardMatchScores,
                                 onRecordMatch = vm::recordMatch,
                                 onOpenPenaltyWheel = { loserId -> vm.navigateTo(AppScreen.PenaltyWheel(loserId)) },
                             )
@@ -314,7 +323,7 @@ private fun PatooghApp(vm: PatooghViewModel) {
                                 onBack = requestExitGame,
                                 onToggleTheme = vm::toggleTheme,
                                 onToggleSound = vm::toggleSound,
-                                onAddScores = vm::addScores,
+                                onAddScores = vm::awardMatchScores,
                                 onRecordMatch = vm::recordMatch,
                                 onOpenPenaltyWheel = { loserId -> vm.navigateTo(AppScreen.PenaltyWheel(loserId)) },
                             )
@@ -326,13 +335,14 @@ private fun PatooghApp(vm: PatooghViewModel) {
                                 geminiStatus = state.geminiStatus,
                                 freshCardCount = state.freshCardCount,
                                 onGenerateFreshCard = { vm.generateFreshCardFor(GameId.TWENTY_QUESTIONS) },
+                                aiFeaturesEnabled = state.settings.aiFeaturesEnabled,
                                 sound = vm.sound,
                                 themeMode = state.settings.themeMode,
                                 soundEnabled = state.settings.soundEnabled,
                                 onBack = requestExitGame,
                                 onToggleTheme = vm::toggleTheme,
                                 onToggleSound = vm::toggleSound,
-                                onAddScore = vm::addScore,
+                                onAddScore = vm::awardSingleMatchWinner,
                                 onRecordMatch = vm::recordMatch,
                             )
 
@@ -343,13 +353,14 @@ private fun PatooghApp(vm: PatooghViewModel) {
                                 geminiStatus = state.geminiStatus,
                                 freshCardCount = state.freshCardCount,
                                 onGenerateFreshCard = { vm.generateFreshCardFor(GameId.HAFT_SANG) },
+                                aiFeaturesEnabled = state.settings.aiFeaturesEnabled,
                                 sound = vm.sound,
                                 themeMode = state.settings.themeMode,
                                 soundEnabled = state.settings.soundEnabled,
                                 onBack = requestExitGame,
                                 onToggleTheme = vm::toggleTheme,
                                 onToggleSound = vm::toggleSound,
-                                onAddScores = vm::addScores,
+                                onAddScores = vm::awardMatchScores,
                                 onRecordMatch = vm::recordMatch,
                                 onOpenPenaltyWheel = { loserId -> vm.navigateTo(AppScreen.PenaltyWheel(loserId)) },
                             )
@@ -357,13 +368,14 @@ private fun PatooghApp(vm: PatooghViewModel) {
                             GameId.UNINVITED_GUEST -> UninvitedGuestGame(
                                 players = state.players,
                                 drawLocation = vm::getRandomLocation,
+                                drawWordPair = vm::getRandomSimilarWordPair,
                                 sound = vm.sound,
                                 themeMode = state.settings.themeMode,
                                 soundEnabled = state.settings.soundEnabled,
                                 onBack = requestExitGame,
                                 onToggleTheme = vm::toggleTheme,
                                 onToggleSound = vm::toggleSound,
-                                onAddScores = vm::addScores,
+                                onAddScores = vm::awardMatchScores,
                                 onRecordMatch = vm::recordMatch,
                                 onOpenPenaltyWheel = { loserId -> vm.navigateTo(AppScreen.PenaltyWheel(loserId)) },
                             )
@@ -374,13 +386,14 @@ private fun PatooghApp(vm: PatooghViewModel) {
                                 geminiStatus = state.geminiStatus,
                                 freshCardCount = state.freshCardCount,
                                 onGenerateFreshCard = { vm.generateFreshCardFor(GameId.TAAROF_BATTLE) },
+                                aiFeaturesEnabled = state.settings.aiFeaturesEnabled,
                                 sound = vm.sound,
                                 themeMode = state.settings.themeMode,
                                 soundEnabled = state.settings.soundEnabled,
                                 onBack = requestExitGame,
                                 onToggleTheme = vm::toggleTheme,
                                 onToggleSound = vm::toggleSound,
-                                onAddScore = vm::addScore,
+                                onAddScore = vm::awardSingleMatchWinner,
                                 onRecordMatch = vm::recordMatch,
                                 onOpenPenaltyWheel = { loserId -> vm.navigateTo(AppScreen.PenaltyWheel(loserId)) },
                             )
@@ -393,7 +406,7 @@ private fun PatooghApp(vm: PatooghViewModel) {
                                 onBack = requestExitGame,
                                 onToggleTheme = vm::toggleTheme,
                                 onToggleSound = vm::toggleSound,
-                                onAddScores = vm::addScores,
+                                onAddScores = vm::awardMatchScores,
                                 onRecordMatch = vm::recordMatch,
                                 onOpenPenaltyWheel = { vm.navigateTo(AppScreen.PenaltyWheel()) },
                             )
@@ -405,13 +418,14 @@ private fun PatooghApp(vm: PatooghViewModel) {
                                 freshCrazyCategories = state.freshCrazyCategories,
                                 freshCrazyCount = state.freshCrazyCount,
                                 onGenerateCrazyCategories = vm::generateFreshCrazyCategories,
+                                aiFeaturesEnabled = state.settings.aiFeaturesEnabled,
                                 sound = vm.sound,
                                 themeMode = state.settings.themeMode,
                                 soundEnabled = state.settings.soundEnabled,
                                 onBack = requestExitGame,
                                 onToggleTheme = vm::toggleTheme,
                                 onToggleSound = vm::toggleSound,
-                                onAddScores = vm::addScores,
+                                onAddScores = vm::awardMatchScores,
                                 onRecordMatch = vm::recordMatch,
                             )
 
@@ -421,13 +435,14 @@ private fun PatooghApp(vm: PatooghViewModel) {
                                 geminiStatus = state.geminiStatus,
                                 freshCardCount = state.freshCardCount,
                                 onGenerateFreshCard = { vm.generateFreshCardFor(GameId.PANTOMIME) },
+                                aiFeaturesEnabled = state.settings.aiFeaturesEnabled,
                                 sound = vm.sound,
                                 themeMode = state.settings.themeMode,
                                 soundEnabled = state.settings.soundEnabled,
                                 onBack = requestExitGame,
                                 onToggleTheme = vm::toggleTheme,
                                 onToggleSound = vm::toggleSound,
-                                onAddScores = vm::addScores,
+                                onAddScores = vm::awardMatchScores,
                                 onRecordMatch = vm::recordMatch,
                                 onOpenPenaltyWheel = { vm.navigateTo(AppScreen.PenaltyWheel()) },
                             )
@@ -457,32 +472,34 @@ private fun PatooghApp(vm: PatooghViewModel) {
                                 onBack = requestExitGame,
                                 onToggleTheme = vm::toggleTheme,
                                 onToggleSound = vm::toggleSound,
-                                onAddScores = vm::addScores,
+                                onAddScores = vm::awardMatchScores,
                                 onRecordMatch = vm::recordMatch,
                             )
 
                             GameId.PATOGH_COURT -> PatoghCourtGame(
                                 players = state.players,
+                                drawCase = vm::getRandomCourtCase,
                                 sound = vm.sound,
                                 themeMode = state.settings.themeMode,
                                 soundEnabled = state.settings.soundEnabled,
                                 onBack = requestExitGame,
                                 onToggleTheme = vm::toggleTheme,
                                 onToggleSound = vm::toggleSound,
-                                onAddScores = vm::addScores,
+                                onAddScores = vm::awardMatchScores,
                                 onRecordMatch = vm::recordMatch,
                                 onOpenPenaltyWheel = { loserId -> vm.navigateTo(AppScreen.PenaltyWheel(loserId)) },
                             )
 
                             GameId.TIME_BOMB -> TimeBombGame(
                                 players = state.players,
+                                drawCategory = vm::getRandomTimeBombCategory,
                                 sound = vm.sound,
                                 themeMode = state.settings.themeMode,
                                 soundEnabled = state.settings.soundEnabled,
                                 onBack = requestExitGame,
                                 onToggleTheme = vm::toggleTheme,
                                 onToggleSound = vm::toggleSound,
-                                onAddScore = vm::addScore,
+                                onAddScore = vm::awardSingleMatchWinner,
                                 onRecordMatch = vm::recordMatch,
                             )
 
@@ -494,7 +511,7 @@ private fun PatooghApp(vm: PatooghViewModel) {
                                 onBack = requestExitGame,
                                 onToggleTheme = vm::toggleTheme,
                                 onToggleSound = vm::toggleSound,
-                                onAddScores = vm::addScores,
+                                onAddScores = vm::awardMatchScores,
                                 onRecordMatch = vm::recordMatch,
                             )
 
@@ -506,7 +523,19 @@ private fun PatooghApp(vm: PatooghViewModel) {
                                 onBack = requestExitGame,
                                 onToggleTheme = vm::toggleTheme,
                                 onToggleSound = vm::toggleSound,
-                                onAddScores = vm::addScores,
+                                onAddScores = vm::awardMatchScores,
+                                onRecordMatch = vm::recordMatch,
+                            )
+
+                            GameId.MAFIA_NARRATOR -> MafiaNarratorGame(
+                                players = state.players,
+                                sound = vm.sound,
+                                themeMode = state.settings.themeMode,
+                                soundEnabled = state.settings.soundEnabled,
+                                onBack = requestExitGame,
+                                onToggleTheme = vm::toggleTheme,
+                                onToggleSound = vm::toggleSound,
+                                onAddScores = vm::awardMatchScores,
                                 onRecordMatch = vm::recordMatch,
                             )
 
@@ -516,13 +545,14 @@ private fun PatooghApp(vm: PatooghViewModel) {
                                 hafezAiStatus = state.hafezAiStatus,
                                 onGenerateInterpretation = vm::generateHafezInterpretation,
                                 onClearInterpretation = vm::clearHafezAiStatus,
+                                aiFeaturesEnabled = state.settings.aiFeaturesEnabled,
                                 sound = vm.sound,
                                 themeMode = state.settings.themeMode,
                                 soundEnabled = state.settings.soundEnabled,
                                 onBack = requestExitGame,
                                 onToggleTheme = vm::toggleTheme,
                                 onToggleSound = vm::toggleSound,
-                                onAddScore = vm::addScore,
+                                onAddScore = vm::awardSingleMatchWinner,
                                 onRecordMatch = vm::recordMatch,
                             )
                         }

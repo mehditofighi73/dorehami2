@@ -16,6 +16,7 @@ enum class AppThemeMode(val persianTitle: String, val emoji: String) {
     YALDA("شب یلدا", "🍉"),
     NOWRUZ("نوروز", "🌱"),
     SADEH("جشن سده", "🔥"),
+    BLACKOUT("شب خاموشی", "🕯️"),
 }
 
 val LocalPatooghPalette = staticCompositionLocalOf { GhahvekhanehPalette }
@@ -37,6 +38,7 @@ fun PatooghTheme(
         AppThemeMode.YALDA -> YaldaPalette
         AppThemeMode.NOWRUZ -> NowruzPalette
         AppThemeMode.SADEH -> SadehPalette
+        AppThemeMode.BLACKOUT -> BlackoutPalette
     }
 
     val colorScheme = darkColorScheme(

@@ -18,6 +18,9 @@ private const val KEY_CUSTOM_SHAHNAMEH = "custom_shahnameh_prompts_json"
 private const val KEY_ONBOARDING_SEEN = "has_seen_onboarding"
 private const val KEY_HOST_INDEX = "host_rotation_index"
 private const val KEY_ACTIVE_MISSIONS = "active_secret_missions_json"
+private const val KEY_AI_ENABLED = "ai_features_enabled"
+private const val KEY_STAR_SCORING = "star_scoring_enabled"
+private const val KEY_TONIGHT_STAKE = "tonight_stake"
 
 class LocalStorage(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -63,6 +66,9 @@ class LocalStorage(context: Context) {
             themeMode = theme,
             soundEnabled = prefs.getBoolean(KEY_SOUND, true),
             vibrationEnabled = prefs.getBoolean(KEY_VIBRATION, true),
+            aiFeaturesEnabled = prefs.getBoolean(KEY_AI_ENABLED, false),
+            starScoringEnabled = prefs.getBoolean(KEY_STAR_SCORING, true),
+            tonightStake = prefs.getString(KEY_TONIGHT_STAKE, "") ?: "",
         )
     }
 
@@ -71,6 +77,9 @@ class LocalStorage(context: Context) {
             .putString(KEY_THEME, settings.themeMode.name)
             .putBoolean(KEY_SOUND, settings.soundEnabled)
             .putBoolean(KEY_VIBRATION, settings.vibrationEnabled)
+            .putBoolean(KEY_AI_ENABLED, settings.aiFeaturesEnabled)
+            .putBoolean(KEY_STAR_SCORING, settings.starScoringEnabled)
+            .putString(KEY_TONIGHT_STAKE, settings.tonightStake.trim().take(60))
             .apply()
     }
 

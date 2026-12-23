@@ -72,6 +72,8 @@ fun NightReportScreen(
     groupName: String = "جمع امشب",
     matchHistory: List<MatchRecord>,
     freshCardCount: Int,
+    tonightStake: String = "",
+    starScoringEnabled: Boolean = true,
     sound: SoundEngine,
     themeMode: AppThemeMode,
     soundEnabled: Boolean,
@@ -92,10 +94,14 @@ fun NightReportScreen(
 
     var selectedAwards by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
 
-    val reportText = remember(ranked, freshCardCount, totalPoints, selectedAwards, groupName) {
+    val scoreLabel = if (starScoringEnabled) "ستاره" else "امتیاز"
+    val reportText = remember(ranked, freshCardCount, totalPoints, selectedAwards, groupName, tonightStake, starScoringEnabled) {
         buildString {
             appendLine("🫖 کارنامه‌ی شب‌نشینی «پاتوق ۲» — $groupName")
-            appendLine("مجموع امتیازهای جمع: ${totalPoints.toFa()}")
+            if (tonightStake.isNotBlank()) {
+                appendLine("🎯 شرط امشب: $tonightStake")
+            }
+            appendLine("مجموع ${scoreLabel}‌های جمع: ${totalPoints.toFa()}")
             appendLine("────────────────")
             ranked.forEachIndexed { idx, p ->
                 val badge = when (idx) {
@@ -105,7 +111,7 @@ fun NightReportScreen(
                     else -> "☕"
                 }
                 val title = getFunRankTitle(p.score, isTopScorer = idx == 0 && p.score > 0, rankIndex = idx)
-                appendLine("$badge ${p.avatar} ${p.name} — ${p.score.toFa()} امتیاز ($title)")
+                appendLine("$badge ${p.avatar} ${p.name} — ${p.score.toFa()} $scoreLabel ($title)")
             }
             if (champion != null && champion.score > 0) {
                 appendLine()
@@ -122,7 +128,7 @@ fun NightReportScreen(
                 }
             }
             if (freshCardCount > 0) {
-                appendLine("✨ کارت‌های تازه‌ی Gemini ساخته‌شده: ${freshCardCount.toFa()}")
+                appendLine("✨ کارت‌های شخصی/اضافه‌شده: ${freshCardCount.toFa()}")
             }
             if (matchHistory.isNotEmpty()) {
                 appendLine()
@@ -187,7 +193,7 @@ fun NightReportScreen(
                                 textAlign = TextAlign.Center,
                             )
                             Text(
-                                text = "${getFunRankTitle(champion.score, true, 0)} • ${champion.score.toFa()} امتیاز",
+                                text = "${getFunRankTitle(champion.score, true, 0)} • ${champion.score.toFa()} $scoreLabel",
                                 style = MaterialTheme.typography.titleMedium,
                                 color = palette.secondaryLight,
                             )
@@ -204,13 +210,29 @@ fun NightReportScreen(
                                 textAlign = TextAlign.Center,
                             )
                         }
+                        if (tonightStake.isNotBlank()) {
+                            Surface(
+                                shape = RoundedCornerShape(50.dp),
+                                color = palette.secondary.copy(alpha = 0.2f),
+                                border = BorderStroke(1.dp, palette.secondaryLight),
+                            ) {
+                                Text(
+                                    text = "🎯 شرط امشب: $tonightStake",
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                    color = palette.secondaryLight,
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                                )
+                            }
+                        }
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                             modifier = Modifier.padding(top = 6.dp),
                         ) {
-                            SummaryStatChip(label = "کل امتیازها", value = totalPoints.toFa())
+                            SummaryStatChip(label = if (starScoringEnabled) "کل ستاره‌ها" else "کل امتیازها", value = totalPoints.toFa())
                             SummaryStatChip(label = "هم‌نشین‌ها", value = players.size.toFa())
-                            SummaryStatChip(label = "کارت AI", value = freshCardCount.toFa())
+                            if (freshCardCount > 0) {
+                                SummaryStatChip(label = "کارت اضافه", value = freshCardCount.toFa())
+                            }
                         }
                     }
                 }

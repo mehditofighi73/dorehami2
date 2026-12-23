@@ -10,6 +10,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -60,9 +62,11 @@ import kotlin.random.Random
 
 private enum class BombPhase { READY, TICKING, BOOM, GAME_OVER }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TimeBombGame(
     players: List<Player>,
+    drawCategory: () -> String = { NewGamesBank.timeBombCategories.random() },
     sound: SoundEngine,
     themeMode: AppThemeMode,
     soundEnabled: Boolean,
@@ -78,7 +82,7 @@ fun TimeBombGame(
 
     val lives = remember(players) { mutableStateMapOf<String, Int>().apply { players.forEach { put(it.id, 3) } } }
     var holderIdx by remember { mutableIntStateOf(0) }
-    var currentCategory by remember { mutableStateOf(NewGamesBank.timeBombCategories.random()) }
+    var currentCategory by remember { mutableStateOf(drawCategory()) }
     var phase by remember { mutableStateOf(BombPhase.READY) }
     var roundToken by remember { mutableIntStateOf(0) }
     var blastedPlayer by remember { mutableStateOf<Player?>(null) }
@@ -152,12 +156,13 @@ fun TimeBombGame(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            // Lives strip
-            Row(
+            // Lives strip — renders ALL players cleanly (no take(6) cutoff)
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                players.take(6).forEach { p ->
+                players.forEach { p ->
                     val hp = lives[p.id] ?: 0
                     val isHolding = currentHolder?.id == p.id && phase == BombPhase.TICKING
                     Surface(
@@ -167,7 +172,7 @@ fun TimeBombGame(
                             if (isHolding) 2.dp else 1.dp,
                             if (isHolding) accent else palette.borderAccent.copy(alpha = 0.35f),
                         ),
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.width(84.dp),
                     ) {
                         Column(
                             modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp),
@@ -305,7 +310,7 @@ fun TimeBombGame(
                 }
                 BombPhase.BOOM -> Button(
                     onClick = {
-                        currentCategory = NewGamesBank.timeBombCategories.random()
+                        currentCategory = drawCategory()
                         holderIdx = (holderIdx + 1) % alivePlayers.size.coerceAtLeast(1)
                         roundToken++
                         phase = BombPhase.READY
@@ -327,7 +332,7 @@ fun TimeBombGame(
                 BombPhase.GAME_OVER -> Button(
                     onClick = {
                         players.forEach { lives[it.id] = 3 }
-                        currentCategory = NewGamesBank.timeBombCategories.random()
+                        currentCategory = drawCategory()
                         holderIdx = 0
                         blastedPlayer = null
                         phase = BombPhase.READY

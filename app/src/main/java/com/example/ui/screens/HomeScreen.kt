@@ -36,6 +36,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -62,6 +64,7 @@ import com.example.core.getFunRankTitle
 import com.example.core.toFa
 import com.example.data.GameId
 import com.example.data.Player
+import com.example.data.StarScoring
 import com.example.ui.components.AnimatedSamovar
 import com.example.ui.components.NaqqalBanner
 import com.example.ui.components.PatooghTopBar
@@ -79,11 +82,17 @@ fun HomeScreen(
     themeMode: AppThemeMode,
     soundEnabled: Boolean,
     vibrationEnabled: Boolean,
+    aiFeaturesEnabled: Boolean = false,
+    starScoringEnabled: Boolean = true,
+    tonightStake: String = "",
     naqqalLine: String,
     sound: SoundEngine,
     onToggleTheme: () -> Unit,
     onToggleSound: () -> Unit,
     onToggleVibration: () -> Unit,
+    onToggleAiFeatures: () -> Unit = {},
+    onToggleStarScoring: () -> Unit = {},
+    onSetTonightStake: (String) -> Unit = {},
     onAdvanceHost: () -> Unit = {},
     onQuickMatch: () -> Unit = {},
     onOpenGamesList: () -> Unit = {},
@@ -101,18 +110,22 @@ fun HomeScreen(
     val palette = PatooghColors.current
     val leader = players.maxByOrNull { it.score }
     val totalGames = GameId.entries.size
+    val scoreUnit = if (starScoringEnabled) "⭐" else "امتیاز"
 
-    // Crisp, curated 2 suggestions tailored to the current group size
+    // Curated 2 hero cards + 4 quick-pick chips (the 6 core party hits!)
     val suggestions = remember(players.size) {
-        val secondary = when {
-            players.size >= 3 -> GameId.PATOGH_COURT
-            else -> GameId.TIME_BOMB
-        }
-        listOf(GameId.SHAHNAMEH_TONIGHT, secondary)
+        val primary = if (players.size >= 4) GameId.MAFIA_NARRATOR else GameId.TIME_BOMB
+        listOf(primary, GameId.SHAHNAMEH_TONIGHT)
+    }
+    val quickPicks = remember(players.size) {
+        val first = if (players.size >= 4) GameId.TIME_BOMB else GameId.MAFIA_NARRATOR
+        listOf(first, GameId.PANTOMIME, GameId.UNINVITED_GUEST, GameId.TAAROF_BATTLE)
     }
 
     val scope = rememberCoroutineScope()
     var showStarterPicker by remember { mutableStateOf(false) }
+    var showStakeDialog by remember { mutableStateOf(false) }
+    var customStakeInput by remember(tonightStake) { mutableStateOf(tonightStake) }
     var isRollingStarter by remember { mutableStateOf(false) }
     var highlightedPlayer by remember { mutableStateOf<Player?>(null) }
     var finalStarter by remember { mutableStateOf<Player?>(null) }
@@ -122,6 +135,7 @@ fun HomeScreen(
             AppThemeMode.YALDA -> "پاتوقِ شب یلدا 🍉"
             AppThemeMode.NOWRUZ -> "پاتوقِ نوروزی 🌱"
             AppThemeMode.SADEH -> "پاتوقِ جشن سده 🔥"
+            AppThemeMode.BLACKOUT -> "پاتوقِ شب خاموشی 🕯️"
             AppThemeMode.GHAHVEKHANEH -> "پاتوق شبانه 🫖"
         }
         PatooghTopBar(
@@ -160,33 +174,63 @@ fun HomeScreen(
                     )
                     if (hostPlayer != null) {
                         Spacer(Modifier.height(10.dp))
-                        Surface(
-                            onClick = onAdvanceHost,
-                            shape = RoundedCornerShape(50.dp),
-                            color = palette.primary.copy(alpha = 0.14f),
-                            border = BorderStroke(1.dp, palette.primary.copy(alpha = 0.55f)),
-                            modifier = Modifier
-                                .height(48.dp)
-                                .testTag("home_host_rotation_chip"),
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 16.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            Surface(
+                                onClick = onAdvanceHost,
+                                shape = RoundedCornerShape(50.dp),
+                                color = palette.primary.copy(alpha = 0.14f),
+                                border = BorderStroke(1.dp, palette.primary.copy(alpha = 0.55f)),
+                                modifier = Modifier
+                                    .height(48.dp)
+                                    .testTag("home_host_rotation_chip"),
                             ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Mic,
-                                    contentDescription = "تغییر میزبان",
-                                    tint = palette.primaryLight,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                                Text(
-                                    text = "میزبان فعلی: ${hostPlayer.avatar} ${hostPlayer.name}",
-                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                                    color = palette.primaryLight,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 14.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Mic,
+                                        contentDescription = "تغییر میزبان",
+                                        tint = palette.primaryLight,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                    Text(
+                                        text = "میزبان: ${hostPlayer.avatar} ${hostPlayer.name}",
+                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                        color = palette.primaryLight,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                            Surface(
+                                onClick = { showStakeDialog = true },
+                                shape = RoundedCornerShape(50.dp),
+                                color = if (tonightStake.isNotBlank()) palette.secondary.copy(alpha = 0.2f) else palette.surface,
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (tonightStake.isNotBlank()) palette.secondaryLight else palette.borderAccent.copy(alpha = 0.5f),
+                                ),
+                                modifier = Modifier
+                                    .height(48.dp)
+                                    .testTag("home_tonight_stake_chip"),
+                            ) {
+                                Box(
+                                    modifier = Modifier.padding(horizontal = 14.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = if (tonightStake.isNotBlank()) "شرط: $tonightStake" else "امشب سر چی؟ 🎯",
+                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                        color = if (tonightStake.isNotBlank()) palette.secondaryLight else palette.textPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
                             }
                         }
                     }
@@ -377,10 +421,44 @@ fun HomeScreen(
                         suggestions.forEach { game ->
                             SuggestionMiniCard(
                                 game = game,
-                                badgeText = if (game == GameId.SHAHNAMEH_TONIGHT) "ویژه" else "داغ",
+                                badgeText = if (game == GameId.MAFIA_NARRATOR) "جدید 🔥" else if (game == GameId.SHAHNAMEH_TONIGHT) "ویژه" else "داغ",
                                 onClick = { onSelectGame(game) },
                                 modifier = Modifier.weight(1f),
                             )
+                        }
+                    }
+                    // 4 crisp quick picks to round out the 6 core favorites
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        quickPicks.forEach { game ->
+                            Surface(
+                                onClick = { onSelectGame(game) },
+                                shape = RoundedCornerShape(14.dp),
+                                color = palette.surface.copy(alpha = 0.94f),
+                                border = BorderStroke(1.dp, game.accentColor.copy(alpha = 0.55f)),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(48.dp)
+                                    .testTag("home_quick_${game.name.lowercase()}"),
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.Center,
+                                ) {
+                                    Text(game.emoji, fontSize = 14.sp)
+                                    Spacer(Modifier.width(3.dp))
+                                    Text(
+                                        text = game.title.substringBefore(" "),
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = palette.textPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -546,6 +624,61 @@ fun HomeScreen(
                 }
             }
 
+            // Fair Star Scoring + Optional AI toggle row (offline-first defaults!)
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Surface(
+                        onClick = onToggleStarScoring,
+                        shape = RoundedCornerShape(50.dp),
+                        color = if (starScoringEnabled) palette.primary.copy(alpha = 0.16f) else palette.surface,
+                        border = BorderStroke(
+                            1.dp,
+                            if (starScoringEnabled) palette.primary else palette.borderAccent.copy(alpha = 0.4f),
+                        ),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp)
+                            .testTag("home_star_scoring_chip"),
+                    ) {
+                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 10.dp)) {
+                            Text(
+                                text = if (starScoringEnabled) "⭐ امتیاز ستاره‌ای (عادلانه)" else "🔢 امتیاز عددی خام",
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                color = if (starScoringEnabled) palette.primaryLight else palette.textSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                    Surface(
+                        onClick = onToggleAiFeatures,
+                        shape = RoundedCornerShape(50.dp),
+                        color = if (aiFeaturesEnabled) palette.secondary.copy(alpha = 0.18f) else palette.surface,
+                        border = BorderStroke(
+                            1.dp,
+                            if (aiFeaturesEnabled) palette.secondaryLight else palette.textSecondary.copy(alpha = 0.35f),
+                        ),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp)
+                            .testTag("home_ai_toggle_chip"),
+                    ) {
+                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 10.dp)) {
+                            Text(
+                                text = if (aiFeaturesEnabled) "✨ دکمه‌های AI روشن" else "📴 حالت تمام‌آفلاین",
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                color = if (aiFeaturesEnabled) palette.secondaryLight else palette.textSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+            }
+
             // Quiet leader strip only when a game has been scored
             if (leader != null && leader.score > 0) {
                 item {
@@ -575,7 +708,7 @@ fun HomeScreen(
                                 )
                             }
                             Text(
-                                text = "${leader.score.toFa()} امتیاز",
+                                text = "${leader.score.toFa()} $scoreUnit",
                                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                                 color = palette.primary,
                             )
@@ -655,6 +788,90 @@ fun HomeScreen(
                     onClick = { showStarterPicker = false },
                     enabled = !isRollingStarter,
                 ) { Text("باشه!", color = palette.textPrimary) }
+            },
+        )
+    }
+
+    if (showStakeDialog) {
+        AlertDialog(
+            onDismissRequest = { showStakeDialog = false },
+            containerColor = palette.surfaceElevated,
+            title = {
+                Text(
+                    text = "امشب سر چی بازی می‌کنیم؟ 🎯",
+                    color = palette.primaryLight,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "یکی از شرط‌های دوستانه را انتخاب کنید یا شرط خودتان را بنویسید (در کارنامه‌ی شب نمایش داده می‌شود):",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.textSecondary,
+                    )
+                    StarScoring.presetStakes.forEach { preset ->
+                        Surface(
+                            onClick = {
+                                onSetTonightStake(preset)
+                                showStakeDialog = false
+                            },
+                            shape = RoundedCornerShape(14.dp),
+                            color = if (tonightStake == preset) palette.secondary.copy(alpha = 0.24f) else palette.surface,
+                            border = BorderStroke(
+                                1.dp,
+                                if (tonightStake == preset) palette.secondaryLight else palette.borderAccent.copy(alpha = 0.4f),
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp),
+                        ) {
+                            Box(
+                                contentAlignment = Alignment.CenterStart,
+                                modifier = Modifier.padding(horizontal = 14.dp),
+                            ) {
+                                Text(preset, color = palette.textPrimary, style = MaterialTheme.typography.bodyMedium)
+                            }
+                        }
+                    }
+                    OutlinedTextField(
+                        value = customStakeInput,
+                        onValueChange = { customStakeInput = it.take(50) },
+                        label = { Text("شرط دلخواه") },
+                        singleLine = true,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = palette.primary,
+                            unfocusedBorderColor = palette.borderAccent.copy(alpha = 0.5f),
+                            focusedTextColor = palette.textPrimary,
+                            unfocusedTextColor = palette.textPrimary,
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("custom_stake_input"),
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onSetTonightStake(customStakeInput)
+                        showStakeDialog = false
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = palette.primary,
+                        contentColor = palette.backgroundDeep,
+                    ),
+                ) { Text("ثبت شرط") }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        onSetTonightStake("")
+                        customStakeInput = ""
+                        showStakeDialog = false
+                    },
+                ) { Text("بدون شرط", color = palette.textSecondary) }
             },
         )
     }

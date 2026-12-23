@@ -75,6 +75,7 @@ private enum class GuestPhase {
 fun UninvitedGuestGame(
     players: List<Player>,
     drawLocation: () -> LocationItem,
+    drawWordPair: () -> com.example.data.SimilarWordPair = { NewGamesBank.similarWordPairs.random() },
     sound: SoundEngine,
     themeMode: AppThemeMode,
     soundEnabled: Boolean,
@@ -92,7 +93,7 @@ fun UninvitedGuestGame(
     var roundSeed by remember { mutableIntStateOf(0) }
     var useSimilarWordMode by rememberSaveable { mutableStateOf(false) }
     val location = remember(roundSeed) { drawLocation() }
-    val wordPair = remember(roundSeed) { NewGamesBank.similarWordPairs.random() }
+    val wordPair = remember(roundSeed) { drawWordPair() }
     val guestIndex = remember(roundSeed, players.size) {
         players.indices.random()
     }

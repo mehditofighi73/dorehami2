@@ -76,6 +76,7 @@ fun assignCourtRoles(shuffled: List<Player>): CourtRoles {
 @Composable
 fun PatoghCourtGame(
     players: List<Player>,
+    drawCase: () -> com.example.data.CourtCase = { NewGamesBank.courtCases.random() },
     sound: SoundEngine,
     themeMode: AppThemeMode,
     soundEnabled: Boolean,
@@ -91,7 +92,7 @@ fun PatoghCourtGame(
     val accent = GameId.PATOGH_COURT.accentColor
 
     var roundSeed by remember { mutableIntStateOf(0) }
-    var currentCase by remember(roundSeed) { mutableStateOf(NewGamesBank.courtCases.random()) }
+    var currentCase by remember(roundSeed) { mutableStateOf(drawCase()) }
     val roleOrder = remember(roundSeed, players) { players.shuffled() }
     val roles = remember(roleOrder) { assignCourtRoles(roleOrder) }
     val defendant = roles.defendant

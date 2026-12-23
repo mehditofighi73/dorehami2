@@ -35,6 +35,7 @@ import com.example.data.ChistanItem
 import com.example.data.HostPersona
 import com.example.data.NewGamesBank
 import com.example.data.PartyNightPlan
+import com.example.data.StarScoring
 import com.example.ui.theme.AppThemeMode
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -119,6 +120,9 @@ class PatooghViewModel(application: Application) : AndroidViewModel(application)
     val haftSangTwistsDeck = DeckManager(HaftSangBank.twists)
     val twentyQDeck = DeckManager(TraditionalGamesBank.twentyQItems + customTwentyQ)
     val chistanDeck = DeckManager(TraditionalGamesBank.chistanItems)
+    val courtCasesDeck = DeckManager(NewGamesBank.courtCases)
+    val timeBombCategoriesDeck = DeckManager(NewGamesBank.timeBombCategories)
+    val similarWordPairsDeck = DeckManager(NewGamesBank.similarWordPairs)
 
     private fun buildCustomPack() = CustomCardPack(
         shahnamehPrompts = customShahnameh.toList(),
@@ -288,6 +292,7 @@ class PatooghViewModel(application: Application) : AndroidViewModel(application)
                 AppThemeMode.YALDA -> "هندوانه قاچ شد و انارها دونه! یلداتون مبارک!"
                 AppThemeMode.NOWRUZ -> "بوی سبزه و سنبل میاد! نوروزتون پیروز!"
                 AppThemeMode.SADEH -> "آتش سده روشن شد؛ شب‌نشینی گرم‌تر شد!"
+                AppThemeMode.BLACKOUT -> "حالت شب خاموشی فعال شد؛ باتری‌نگهدار و مخصوص قطع برق 🕯️"
                 AppThemeMode.GHAHVEKHANEH -> "برگشتیم به قهوه‌خانه‌ی شبانه؛ استکان چای‌ها رو بچینید!"
             }
             state.copy(settings = newSettings, naqqalLine = line)
@@ -313,6 +318,51 @@ class PatooghViewModel(application: Application) : AndroidViewModel(application)
             storage.saveSettings(newSettings)
             if (enabled) sound.vibrateLight()
             state.copy(settings = newSettings)
+        }
+    }
+
+    fun toggleAiFeatures() {
+        sound.playTick()
+        _uiState.update { state ->
+            val enabled = !state.settings.aiFeaturesEnabled
+            val newSettings = state.settings.copy(aiFeaturesEnabled = enabled)
+            storage.saveSettings(newSettings)
+            val line = if (enabled) {
+                "دکمه‌های اختیاری هوش مصنوعی (نیازمند اینترنت بدون محدودیت منطقه‌ای) نمایش داده شدند."
+            } else {
+                "حالت تمام‌آفلاین فعال شد؛ دکمه‌های هوش مصنوعی پنهان شدند."
+            }
+            state.copy(settings = newSettings, naqqalLine = line)
+        }
+    }
+
+    fun toggleStarScoring() {
+        sound.playTick()
+        _uiState.update { state ->
+            val enabled = !state.settings.starScoringEnabled
+            val newSettings = state.settings.copy(starScoringEnabled = enabled)
+            storage.saveSettings(newSettings)
+            val line = if (enabled) {
+                "امتیازدهی ستاره‌ای عادلانه فعال شد! (اول ۳⭐، دوم ۲⭐، بقیه ۱⭐)"
+            } else {
+                "امتیازدهی عددی خام فعال شد."
+            }
+            state.copy(settings = newSettings, naqqalLine = line)
+        }
+    }
+
+    fun setTonightStake(stake: String) {
+        sound.playTick()
+        val cleaned = stake.trim().take(60)
+        _uiState.update { state ->
+            val newSettings = state.settings.copy(tonightStake = cleaned)
+            storage.saveSettings(newSettings)
+            val line = if (cleaned.isNotEmpty()) {
+                "شرط امشب ثبت شد: «$cleaned»!"
+            } else {
+                "شرط امشب برداشته شد؛ امشب فقط برای خنده بازی می‌کنیم!"
+            }
+            state.copy(settings = newSettings, naqqalLine = line)
         }
     }
 
@@ -525,6 +575,24 @@ class PatooghViewModel(application: Application) : AndroidViewModel(application)
             }
             val groups = persistActiveGroupPlayers(state, updated)
             state.copy(players = updated, groups = groups)
+        }
+    }
+
+    fun awardMatchScores(deltas: Map<String, Int>) {
+        if (deltas.isEmpty()) return
+        val applied = if (_uiState.value.settings.starScoringEnabled) {
+            StarScoring.toStars(deltas)
+        } else {
+            deltas
+        }
+        addScores(applied)
+    }
+
+    fun awardSingleMatchWinner(playerId: String, rawDelta: Int) {
+        if (_uiState.value.settings.starScoringEnabled && rawDelta > 0) {
+            awardMatchScores(mapOf(playerId to rawDelta))
+        } else {
+            addScore(playerId, rawDelta)
         }
     }
 
@@ -913,4 +981,7 @@ class PatooghViewModel(application: Application) : AndroidViewModel(application)
     fun getRandomHaftSangTwist(): String = haftSangTwistsDeck.draw()
     fun getRandomTwentyQ(): TwentyQItem = twentyQDeck.draw()
     fun getRandomChistan(): ChistanItem = chistanDeck.draw()
+    fun getRandomCourtCase() = courtCasesDeck.draw()
+    fun getRandomTimeBombCategory(): String = timeBombCategoriesDeck.draw()
+    fun getRandomSimilarWordPair(): com.example.data.SimilarWordPair = similarWordPairsDeck.draw()
 }

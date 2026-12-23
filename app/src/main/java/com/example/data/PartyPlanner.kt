@@ -138,12 +138,12 @@ object PartyPlanner {
             else -> 2
         }
         PartyMood.BRAIN -> when (game) {
-            GameId.TWENTY_QUESTIONS, GameId.UNINVITED_GUEST, GameId.ESM_FAMIL, GameId.MOSHAREH, GameId.HAFT_SIN_COOP -> 6
+            GameId.MAFIA_NARRATOR, GameId.TWENTY_QUESTIONS, GameId.UNINVITED_GUEST, GameId.ESM_FAMIL, GameId.MOSHAREH, GameId.HAFT_SIN_COOP -> 6
             GameId.SHAH_DOZD_VAZIR, GameId.HAFT_SANG -> 4
             else -> 1
         }
         PartyMood.EXCITEMENT -> when (game) {
-            GameId.TIME_BOMB, GameId.HAFT_SANG, GameId.GOL_YA_POOCH, GameId.ESM_FAMIL -> 6
+            GameId.MAFIA_NARRATOR, GameId.TIME_BOMB, GameId.HAFT_SANG, GameId.GOL_YA_POOCH, GameId.ESM_FAMIL -> 6
             GameId.UNINVITED_GUEST, GameId.PATOGH_COURT, GameId.TELEPHONE_WHISPER -> 4
             else -> 2
         }
@@ -154,11 +154,11 @@ object PartyPlanner {
         }
         PartyMood.PLAYFUL -> when (game) {
             GameId.PATOGH_COURT, GameId.SHAH_DOZD_VAZIR, GameId.GOL_YA_POOCH, GameId.TIME_BOMB, GameId.TELEPHONE_WHISPER -> 6
-            GameId.TAAROF_BATTLE, GameId.UNINVITED_GUEST -> 5
+            GameId.TAAROF_BATTLE, GameId.UNINVITED_GUEST, GameId.MAFIA_NARRATOR -> 5
             else -> 2
         }
         PartyMood.MIX -> when (game) {
-            GameId.SHAHNAMEH_TONIGHT, GameId.PATOGH_COURT, GameId.TIME_BOMB, GameId.HAFT_SANG, GameId.TELEPHONE_WHISPER -> 5
+            GameId.MAFIA_NARRATOR, GameId.SHAHNAMEH_TONIGHT, GameId.PATOGH_COURT, GameId.TIME_BOMB, GameId.HAFT_SANG, GameId.TELEPHONE_WHISPER -> 5
             GameId.PANTOMIME, GameId.GOL_YA_POOCH, GameId.UNINVITED_GUEST, GameId.HAFT_SIN_COOP -> 4
             else -> 3
         }
@@ -215,6 +215,7 @@ object PartyPlanner {
         GameId.NAQQALI -> "سه کلمه‌ی تصادفی رو به سبک شاهنامه به هم بچسبونید!"
         GameId.TELEPHONE_WHISPER -> "جمله رو پشت پرده‌ی امن بخونید و با لحن خودتون عوضش کنید!"
         GameId.HAFT_SIN_COOP -> "هیچ‌کس حذف نمی‌شه؛ با هم‌فکری همه سرنخ‌ها رو سبز کنید!"
+        GameId.MAFIA_NARRATOR -> "سناریوی سریع خانوادگی یا کلاسیک؛ گوشی خودش راویِ تمام‌آفلاین شبه!"
         else -> "با لبخند و حوصله شروع کنید!"
     }
 }
