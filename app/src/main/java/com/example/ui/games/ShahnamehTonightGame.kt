@@ -69,10 +69,16 @@ import com.example.data.NarrationStyle
 import com.example.data.Player
 import com.example.data.ShahnamehBank
 import com.example.data.ShahnamehChapter
+import com.example.data.ShahnamehPoemBank
 import com.example.data.ShahnamehTone
 import com.example.ui.components.PatooghTopBar
 import com.example.ui.theme.AppThemeMode
 import com.example.ui.theme.PatooghColors
+
+private enum class ShahnamehGameMode {
+    MEMORY_STORY,
+    POEM_QUIZ,
+}
 
 private enum class ShahnamehPhase {
     COLLECT_HANDOFF,
@@ -112,6 +118,7 @@ fun ShahnamehTonightGame(
     val accent = GameId.SHAHNAMEH_TONIGHT.accentColor
 
     // Strictly in-memory session data (never persisted to SharedPreferences or cloud).
+    var gameMode by remember { mutableStateOf(ShahnamehGameMode.MEMORY_STORY) }
     var selectedChapter by remember { mutableStateOf(ShahnamehChapter.ALL) }
     var selectedTone by remember { mutableStateOf(ShahnamehTone.ALL) }
     var selectedStyle by remember { mutableStateOf(NarrationStyle.PLAIN) }
@@ -242,6 +249,63 @@ fun ShahnamehTonightGame(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
+            // Mode switcher: keep «خاطره‌گویی» and add «مسابقه‌ی شعر گنجور» as a separate mode alongside it
+            if (phase == ShahnamehPhase.COLLECT_HANDOFF && entries.isEmpty()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    val isMemory = gameMode == ShahnamehGameMode.MEMORY_STORY
+                    Surface(
+                        onClick = { gameMode = ShahnamehGameMode.MEMORY_STORY; sound.playTick() },
+                        shape = RoundedCornerShape(16.dp),
+                        color = if (isMemory) accent else palette.surface,
+                        border = BorderStroke(1.2.dp, if (isMemory) palette.primaryLight else palette.borderAccent.copy(alpha = 0.45f)),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(50.dp)
+                            .testTag("shahnameh_mode_memory"),
+                    ) {
+                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 8.dp)) {
+                            Text(
+                                text = "📜 خاطره‌گویی جمع",
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                color = if (isMemory) palette.backgroundDeep else palette.textPrimary,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                    Surface(
+                        onClick = { gameMode = ShahnamehGameMode.POEM_QUIZ; sound.playTick() },
+                        shape = RoundedCornerShape(16.dp),
+                        color = if (!isMemory) accent else palette.surface,
+                        border = BorderStroke(1.2.dp, if (!isMemory) palette.primaryLight else palette.borderAccent.copy(alpha = 0.45f)),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(50.dp)
+                            .testTag("shahnameh_mode_poem_quiz"),
+                    ) {
+                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 8.dp)) {
+                            Text(
+                                text = "📚 مسابقه‌ی شعر (${ShahnamehPoemBank.cards.size.toFa()})",
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                color = if (!isMemory) palette.backgroundDeep else palette.textPrimary,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (gameMode == ShahnamehGameMode.POEM_QUIZ) {
+                ShahnamehPoemQuizContent(
+                    players = players,
+                    sound = sound,
+                    onAddScores = onAddScores,
+                    onRecordMatch = onRecordMatch,
+                    onSwitchBackToModes = { gameMode = ShahnamehGameMode.MEMORY_STORY },
+                )
+            } else {
             // Privacy lock pill
             Surface(
                 shape = RoundedCornerShape(50.dp),
@@ -1032,6 +1096,7 @@ fun ShahnamehTonightGame(
                         Text("پاک‌کردن همه‌ی خاطرات و شروع تازه", color = palette.dangerLight, fontWeight = FontWeight.Bold)
                     }
                 }
+            }
             }
             Spacer(Modifier.height(22.dp))
         }

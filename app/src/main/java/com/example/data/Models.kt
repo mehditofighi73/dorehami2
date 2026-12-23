@@ -26,7 +26,7 @@ enum class GameId(
 ) {
     SHAHNAMEH_TONIGHT(
         title = "شاهنامه‌ی امشب",
-        subtitle = "این خاطره مال کیست؟ • آفلاین و محرمانه",
+        subtitle = "خاطره‌گویی + مسابقه‌ی شعر گنجور",
         emoji = "📜",
         minPlayers = 2,
         ruleLines = listOf(
