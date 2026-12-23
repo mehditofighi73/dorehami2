@@ -331,11 +331,12 @@ class DeckManager<T>(initialItems: List<T>) {
     }
 
     fun drawMultiple(count: Int): List<T> {
-        val result = mutableListOf<T>()
-        repeat(count.coerceAtMost(masterItems.size.coerceAtLeast(1))) {
-            result.add(draw())
+        if (count <= 0 || masterItems.isEmpty()) return emptyList()
+        if (remaining.isEmpty()) {
+            remaining.addAll(masterItems.shuffled())
         }
-        return result
+        val drawCount = count.coerceAtMost(remaining.size)
+        return List(drawCount) { remaining.removeAt(0) }
     }
 
     fun addFreshCard(item: T, toFront: Boolean = true) {
