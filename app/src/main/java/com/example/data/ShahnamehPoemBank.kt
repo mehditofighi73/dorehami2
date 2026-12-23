@@ -22,6 +22,7 @@ data class ShahnamehPoemCard(
     val aloudSeconds: Int,
     val questions: List<ShahnamehQuizQuestion>,
     val note: String = "",
+    val prose: List<String> = emptyList(),
 )
 
 /**

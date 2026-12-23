@@ -65,6 +65,12 @@ class AuditFixesAndMafiaTest {
 
         val timeBombStars = StarScoring.toStars(mapOf("winner" to 8))
         assertEquals(3, timeBombStars["winner"])
+
+        val doubled = StarScoring.applyGoldenRound(esmStars, goldenRoundEnabled = true)
+        assertEquals(6, doubled["a"])
+        assertEquals(4, doubled["c"])
+        assertEquals(2, doubled["d"])
+        assertEquals(esmStars, StarScoring.applyGoldenRound(esmStars, goldenRoundEnabled = false))
     }
 
     @Test
@@ -106,6 +112,91 @@ class AuditFixesAndMafiaTest {
     }
 
     @Test
+    fun mafiaProScenario_supportsEightToTwelveAndResolvesArmorAndSniper() {
+        val seven = (1..7).map { Player(id = "p$it", name = "بازیکن $it", avatar = "🧿") }
+        val ten = (1..10).map { Player(id = "p$it", name = "بازیکن $it", avatar = "🧿") }
+
+        assertFalse(MafiaLogic.supportsScenario(MafiaScenario.PRO, 7))
+        assertTrue(MafiaLogic.supportsScenario(MafiaScenario.PRO, 8))
+        assertTrue(MafiaLogic.supportsScenario(MafiaScenario.PRO, 12))
+        assertTrue(MafiaLogic.dealRoles(seven, MafiaScenario.PRO).isEmpty())
+
+        val roles = MafiaLogic.dealRoles(ten, MafiaScenario.PRO)
+        assertEquals(10, roles.size)
+        assertEquals(1, roles.values.count { it == MafiaRole.GODFATHER })
+        assertEquals(2, roles.values.count { it == MafiaRole.MAFIA })
+        assertEquals(1, roles.values.count { it == MafiaRole.DOCTOR })
+        assertEquals(1, roles.values.count { it == MafiaRole.DETECTIVE })
+        assertEquals(1, roles.values.count { it == MafiaRole.SNIPER })
+        assertEquals(1, roles.values.count { it == MafiaRole.ARMOR })
+        assertEquals(1, roles.values.count { it == MafiaRole.MAYOR })
+        assertEquals(2, roles.values.count { it == MafiaRole.CITIZEN })
+
+        val armorId = roles.entries.first { it.value == MafiaRole.ARMOR }.key
+        val mafiaId = roles.entries.first { it.value == MafiaRole.MAFIA }.key
+        val sniperId = roles.entries.first { it.value == MafiaRole.SNIPER }.key
+        val citizenId = roles.entries.first { it.value == MafiaRole.CITIZEN }.key
+
+        // Armor blocks first un-saved Mafia shot
+        val armorHit = MafiaLogic.resolveProNight(
+            mafiaTargetId = armorId,
+            doctorSaveId = null,
+            sniperTargetId = null,
+            roleMap = roles,
+            armorIntact = true,
+        )
+        assertTrue(armorHit.armorBroken)
+        assertTrue(armorHit.eliminatedIds.isEmpty())
+
+        // Once broken, Armor is eliminated on next Mafia hit
+        val armorBrokenHit = MafiaLogic.resolveProNight(
+            mafiaTargetId = armorId,
+            doctorSaveId = null,
+            sniperTargetId = null,
+            roleMap = roles,
+            armorIntact = false,
+        )
+        assertFalse(armorBrokenHit.armorBroken)
+        assertEquals(listOf(armorId), armorBrokenHit.eliminatedIds)
+
+        // Doctor save preserves Armor without breaking it
+        val docSavesArmor = MafiaLogic.resolveProNight(
+            mafiaTargetId = armorId,
+            doctorSaveId = armorId,
+            sniperTargetId = null,
+            roleMap = roles,
+            armorIntact = true,
+        )
+        assertTrue(docSavesArmor.wasSavedByDoctor)
+        assertFalse(docSavesArmor.armorBroken)
+        assertTrue(docSavesArmor.eliminatedIds.isEmpty())
+
+        // Sniper shooting Mafia eliminates Mafia
+        val sniperGood = MafiaLogic.resolveProNight(
+            mafiaTargetId = null,
+            doctorSaveId = null,
+            sniperTargetId = mafiaId,
+            roleMap = roles,
+            armorIntact = true,
+        )
+        assertTrue(sniperGood.sniperHitMafia)
+        assertFalse(sniperGood.sniperBackfired)
+        assertEquals(listOf(mafiaId), sniperGood.eliminatedIds)
+
+        // Sniper shooting Citizen backfires and eliminates Sniper
+        val sniperBad = MafiaLogic.resolveProNight(
+            mafiaTargetId = null,
+            doctorSaveId = null,
+            sniperTargetId = citizenId,
+            roleMap = roles,
+            armorIntact = true,
+        )
+        assertTrue(sniperBad.sniperBackfired)
+        assertFalse(sniperBad.sniperHitMafia)
+        assertEquals(listOf(sniperId), sniperBad.eliminatedIds)
+    }
+
+    @Test
     fun localStorage_persistsBlackoutThemeAiToggleStarScoringAndStake() {
         val storage = LocalStorage(ApplicationProvider.getApplicationContext())
         val original = AppSettings(
@@ -115,6 +206,7 @@ class AuditFixesAndMafiaTest {
             aiFeaturesEnabled = true,
             starScoringEnabled = false,
             tonightStake = "ریختن چای امشب ☕",
+            goldenRoundEnabled = true,
         )
         storage.saveSettings(original)
         val loaded = storage.loadSettings()
@@ -124,6 +216,7 @@ class AuditFixesAndMafiaTest {
         assertTrue(loaded.aiFeaturesEnabled)
         assertFalse(loaded.starScoringEnabled)
         assertEquals("ریختن چای امشب ☕", loaded.tonightStake)
+        assertTrue(loaded.goldenRoundEnabled)
         assertNotNull(GameId.entries.find { it == GameId.MAFIA_NARRATOR })
     }
 }

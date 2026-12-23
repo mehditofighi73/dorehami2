@@ -1,5 +1,8 @@
 package com.example.ui.games
 
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -16,9 +19,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
@@ -39,6 +43,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -49,6 +54,7 @@ import com.example.core.SoundEngine
 import com.example.core.toFa
 import com.example.data.DeckManager
 import com.example.data.GameId
+import com.example.data.GolestanBank
 import com.example.data.Player
 import com.example.data.ShahnamehPoemBank
 import com.example.data.ShahnamehPoemCard
@@ -62,14 +68,20 @@ private enum class PoemQuizPhase {
     SUMMARY,
 }
 
+private enum class GanjoorBook(val title: String, val matchTitle: String, val emoji: String) {
+    SHAHNAMEH("شاهنامه فردوسی", "مسابقه‌ی شعر شاهنامه", "📜"),
+    GOLESTAN("گلستان سعدی", "مسابقه‌ی حکایت گلستان", "🌹"),
+    MIXED("ترکیبی", "مسابقه‌ی ادبی گنجور", "✨"),
+}
+
 private enum class PoemReadStyle(val title: String, val subtitle: String, val emoji: String) {
     ALOUD("بلندخوانی جمعی", "یک نفر می‌خواند، همه گوش می‌دهند و رقابت می‌کنند", "📢"),
     SILENT("خواندن بی‌صدا", "هر دور نوبت یک نفر است؛ زمان کوتاه‌تر و سرعتی", "📖"),
 }
 
 /**
- * Standalone Shahnameh poem-reading & quiz mode rendered alongside the existing
- * Shahnameh memory-story game without replacing it.
+ * Shared Ganjoor reading & quiz mode supporting Shahnameh poem cards, Golestan prose anecdotes,
+ * and a mixed deck alongside the existing Shahnameh memory-story game.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -80,10 +92,36 @@ fun ShahnamehPoemQuizContent(
     onRecordMatch: (gameTitle: String, winnerLabel: String, scoreSummary: String) -> Unit,
     onSwitchBackToModes: () -> Unit,
 ) {
+    val context = LocalContext.current
     val palette = PatooghColors.current
     val accent = GameId.SHAHNAMEH_TONIGHT.accentColor
 
-    val deck = remember { DeckManager(ShahnamehPoemBank.cards) }
+    var selectedBook by remember { mutableStateOf(GanjoorBook.SHAHNAMEH) }
+    val shahnamehDeck = remember { DeckManager(ShahnamehPoemBank.cards) }
+    val golestanDeck = remember { DeckManager(GolestanBank.cards) }
+    val mixedDeck = remember { DeckManager(ShahnamehPoemBank.cards + GolestanBank.cards) }
+    val activeCards = remember(selectedBook) {
+        when (selectedBook) {
+            GanjoorBook.SHAHNAMEH -> ShahnamehPoemBank.cards
+            GanjoorBook.GOLESTAN -> GolestanBank.cards
+            GanjoorBook.MIXED -> ShahnamehPoemBank.cards + GolestanBank.cards
+        }
+    }
+    val activeDeck = remember(selectedBook) {
+        when (selectedBook) {
+            GanjoorBook.SHAHNAMEH -> shahnamehDeck
+            GanjoorBook.GOLESTAN -> golestanDeck
+            GanjoorBook.MIXED -> mixedDeck
+        }
+    }
+    val activeAttribution = remember(selectedBook) {
+        when (selectedBook) {
+            GanjoorBook.SHAHNAMEH -> ShahnamehPoemBank.ATTRIBUTION
+            GanjoorBook.GOLESTAN -> GolestanBank.ATTRIBUTION
+            GanjoorBook.MIXED -> "متن ابیات و حکایت‌ها: گنجور (ganjoor.net) — شاهنامه فردوسی و گلستان سعدی"
+        }
+    }
+
     var readStyle by remember { mutableStateOf(PoemReadStyle.ALOUD) }
     var targetCardCount by remember { mutableIntStateOf(5) }
     var phase by remember { mutableStateOf(PoemQuizPhase.SETUP) }
@@ -109,7 +147,7 @@ fun ShahnamehPoemQuizContent(
     val currentReader = players.getOrNull(readerIdx % players.size.coerceAtLeast(1))
 
     fun startNewSession() {
-        val picked = deck.drawMultiple(targetCardCount.coerceIn(1, ShahnamehPoemBank.cards.size))
+        val picked = activeDeck.drawMultiple(targetCardCount.coerceIn(1, activeCards.size))
         roundCards = picked
         cardIdx = 0
         questionIdx = 0
@@ -154,7 +192,7 @@ fun ShahnamehPoemQuizContent(
                 onAddScores(sessionScores.toMap())
                 val champ = players.maxByOrNull { sessionScores[it.id] ?: 0 }
                 onRecordMatch(
-                    "مسابقه‌ی شعر شاهنامه",
+                    selectedBook.matchTitle,
                     champ?.name ?: "جمع امشب",
                     "${roundCards.size.toFa()} کارت • ${totalCorrect.toFa()} از ${totalAnswered.toFa()} پاسخ درست",
                 )
@@ -203,19 +241,65 @@ fun ShahnamehPoemQuizContent(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Text("📚", fontSize = 46.sp)
+                        Text(selectedBook.emoji, fontSize = 46.sp)
                         Text(
-                            text = "مسابقه‌ی شعر شاهنامه",
+                            text = selectedBook.matchTitle,
                             style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
                             color = palette.primaryLight,
                             textAlign = TextAlign.Center,
                         )
                         Text(
-                            text = "${ShahnamehPoemBank.cards.size.toFa()} کارت داستان اصیل از گنجور با سؤال‌های طنز چهارگزینه‌ای!",
+                            text = "${activeCards.size.toFa()} کارت اصیل از گنجور با سؤال‌های طنز چهارگزینه‌ای!",
                             style = MaterialTheme.typography.bodyMedium,
                             color = palette.textSecondary,
                             textAlign = TextAlign.Center,
                         )
+                    }
+                }
+
+                // Book Picker (Shahnameh / Golestan / Mixed)
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = "انتخاب کتاب از گنجور:",
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        color = palette.primaryLight,
+                    )
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        GanjoorBook.entries.forEach { book ->
+                            val active = book == selectedBook
+                            val count = when (book) {
+                                GanjoorBook.SHAHNAMEH -> ShahnamehPoemBank.cards.size
+                                GanjoorBook.GOLESTAN -> GolestanBank.cards.size
+                                GanjoorBook.MIXED -> ShahnamehPoemBank.cards.size + GolestanBank.cards.size
+                            }
+                            Surface(
+                                onClick = { selectedBook = book; sound.playTick() },
+                                shape = RoundedCornerShape(16.dp),
+                                color = if (active) accent.copy(alpha = 0.22f) else palette.surface,
+                                border = BorderStroke(
+                                    if (active) 2.dp else 1.dp,
+                                    if (active) accent else palette.borderAccent.copy(alpha = 0.4f),
+                                ),
+                                modifier = Modifier
+                                    .height(48.dp)
+                                    .testTag("ganjoor_book_${book.name.lowercase()}"),
+                            ) {
+                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 12.dp)) {
+                                    Text(
+                                        text = "${book.emoji} ${book.title} (${count.toFa()})",
+                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                        color = if (active) palette.primaryLight else palette.textPrimary,
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
 
@@ -319,13 +403,13 @@ fun ShahnamehPoemQuizContent(
                         .height(58.dp)
                         .testTag("poem_quiz_start_button"),
                 ) {
-                    Icon(Icons.Rounded.MenuBook, contentDescription = null)
+                    Icon(Icons.AutoMirrored.Rounded.MenuBook, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
-                    Text("شروع مسابقه‌ی شعر!", style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold))
+                    Text("شروع مسابقه‌ی ${selectedBook.title.substringBefore(" ")}!", style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold))
                 }
 
                 Text(
-                    text = ShahnamehPoemBank.ATTRIBUTION,
+                    text = activeAttribution,
                     style = MaterialTheme.typography.labelSmall,
                     color = palette.textSecondary,
                     textAlign = TextAlign.Center,
@@ -404,6 +488,25 @@ fun ShahnamehPoemQuizContent(
                         }
 
                         Spacer(Modifier.height(2.dp))
+                        if (card.prose.isNotEmpty()) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                card.prose.forEach { para ->
+                                    Text(
+                                        text = para,
+                                        style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 28.sp),
+                                        color = palette.textPrimary,
+                                        textAlign = TextAlign.Start,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                }
+                            }
+                        }
+                        if (card.prose.isNotEmpty() && card.couplets.isNotEmpty()) {
+                            Spacer(Modifier.height(4.dp))
+                        }
                         card.couplets.forEachIndexed { idx, couplet ->
                             if (idx in card.gapBefore) {
                                 Text(
@@ -433,6 +536,27 @@ fun ShahnamehPoemQuizContent(
                                     modifier = Modifier.fillMaxWidth(),
                                 )
                             }
+                        }
+
+                        OutlinedButton(
+                            onClick = {
+                                runCatching {
+                                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(card.url))
+                                    context.startActivity(intent)
+                                }.onFailure {
+                                    Toast.makeText(context, "مرورگر برای باز کردن لینک پیدا نشد.", Toast.LENGTH_SHORT).show()
+                                }
+                            },
+                            shape = RoundedCornerShape(14.dp),
+                            border = BorderStroke(1.dp, palette.borderAccent.copy(alpha = 0.45f)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .testTag("ganjoor_open_url_button"),
+                        ) {
+                            Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp), tint = palette.secondaryLight)
+                            Spacer(Modifier.width(6.dp))
+                            Text("مطالعه‌ی اصل در گنجور (در صورت اتصال)", style = MaterialTheme.typography.labelMedium, color = palette.secondaryLight)
                         }
                     }
                 }
@@ -663,7 +787,7 @@ fun ShahnamehPoemQuizContent(
                     ) {
                         Text("🏆", fontSize = 56.sp)
                         Text(
-                            text = "پایان مسابقه‌ی شعر شاهنامه!",
+                            text = "پایان ${selectedBook.matchTitle}!",
                             style = MaterialTheme.typography.headlineLarge,
                             color = palette.primaryLight,
                             textAlign = TextAlign.Center,
@@ -720,7 +844,7 @@ fun ShahnamehPoemQuizContent(
                 }
 
                 Text(
-                    text = ShahnamehPoemBank.ATTRIBUTION,
+                    text = activeAttribution,
                     style = MaterialTheme.typography.labelSmall,
                     color = palette.textSecondary,
                     textAlign = TextAlign.Center,

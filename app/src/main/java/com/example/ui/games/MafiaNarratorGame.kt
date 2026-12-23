@@ -74,6 +74,7 @@ private enum class MafiaPhase {
     NIGHT_MAFIA,
     NIGHT_DOCTOR,
     NIGHT_DETECTIVE,
+    NIGHT_SNIPER,
     NIGHT_SUMMARY,
     DAY_DISCUSS,
     DAY_VOTE,
@@ -99,15 +100,22 @@ fun MafiaNarratorGame(
 
     var scenario by remember { mutableStateOf(MafiaScenario.FAMILY_FAST) }
     var gentleWording by remember { mutableStateOf(true) }
+    var nightCuesEnabled by remember { mutableStateOf(true) }
     var phase by remember { mutableStateOf(MafiaPhase.SETUP) }
     var nightCount by remember { mutableIntStateOf(1) }
     var dealIdx by remember { mutableIntStateOf(0) }
     var roleMap by remember { mutableStateOf<Map<String, MafiaRole>>(emptyMap()) }
     val eliminatedIds = remember { mutableStateListOf<String>() }
 
+    // Pro role states
+    var armorIntact by remember { mutableStateOf(true) }
+    var sniperShotsLeft by remember { mutableIntStateOf(1) }
+    var mayorVetoAvailable by remember { mutableStateOf(true) }
+
     var mafiaTargetId by remember { mutableStateOf<String?>(null) }
     var doctorSaveId by remember { mutableStateOf<String?>(null) }
     var detectiveTargetId by remember { mutableStateOf<String?>(null) }
+    var sniperTargetId by remember { mutableStateOf<String?>(null) }
     var lastNightSummary by remember { mutableStateOf("") }
 
     var secondsLeft by remember { mutableIntStateOf(scenario.discussSeconds) }
@@ -119,6 +127,107 @@ fun MafiaNarratorGame(
     val aliveIds = alivePlayers.map { it.id }.toSet()
     val hasLivingDoctor = alivePlayers.any { roleMap[it.id] == MafiaRole.DOCTOR }
     val hasLivingDetective = alivePlayers.any { roleMap[it.id] == MafiaRole.DETECTIVE }
+    val hasLivingSniperWithShot = alivePlayers.any { roleMap[it.id] == MafiaRole.SNIPER } && sniperShotsLeft > 0
+    val hasLivingMayorWithVeto = alivePlayers.any { roleMap[it.id] == MafiaRole.MAYOR } && mayorVetoAvailable
+    val canStartSelectedScenario = MafiaLogic.supportsScenario(scenario, players.size)
+
+    fun cueStep(strong: Boolean = false) {
+        if (!nightCuesEnabled) return
+        if (strong) {
+            sound.playTombak()
+            sound.vibrateMedium()
+        } else {
+            sound.playTick()
+            sound.vibrateLight()
+        }
+    }
+
+    fun resolveNightAndEnterDawn() {
+        val result = MafiaLogic.resolveProNight(
+            mafiaTargetId = mafiaTargetId,
+            doctorSaveId = doctorSaveId,
+            sniperTargetId = sniperTargetId,
+            roleMap = roleMap,
+            armorIntact = armorIntact,
+        )
+        if (result.armorBroken) armorIntact = false
+        if (sniperTargetId != null) sniperShotsLeft = (sniperShotsLeft - 1).coerceAtLeast(0)
+        result.eliminatedIds.forEach { id ->
+            if (id !in eliminatedIds) eliminatedIds.add(id)
+        }
+
+        val parts = mutableListOf<String>()
+        if (result.wasSavedByDoctor) {
+            parts.add("معجزه شد! ${if (gentleWording) "پزشک محله" else "دکتر"} دیشب هدف را نجات داد! 🎉")
+        }
+        if (result.armorBroken) {
+            parts.add("🛡️ ضربه‌ی شب با زره دفع شد و زره ${if (gentleWording) "سپردار" else "زره‌پوش"} شکست!")
+        }
+        if (result.sniperBackfired) {
+            parts.add("🎯 ${if (gentleWording) "نگهبان شب" else "تک‌تیرانداز"} اشتباهی به هم‌تیمی شلیک کرد و خودش خارج شد!")
+        } else if (result.sniperHitMafia) {
+            parts.add("🎯 شلیک دقیقِ ${if (gentleWording) "نگهبان شب" else "تک‌تیرانداز"} یکی از ${if (gentleWording) "شبروها" else "مافیا"} را هدف گرفت!")
+        }
+
+        val victimNames = result.eliminatedIds.mapNotNull { id ->
+            players.firstOrNull { it.id == id }?.let { "${it.avatar} ${it.name}" }
+        }
+        if (victimNames.isNotEmpty()) {
+            parts.add("افراد خارج‌شده در شب گذشته: ${victimNames.joinToString("، ")}")
+        } else if (parts.isEmpty()) {
+            parts.add("شب آرام گذشت و کسی از بازی خارج نشد!")
+        }
+
+        lastNightSummary = parts.joinToString("\n\n")
+        if (nightCuesEnabled) {
+            if (victimNames.isEmpty()) {
+                sound.playWin()
+                sound.vibrateWinPattern()
+            } else {
+                sound.playBuzz()
+                sound.vibrateBuzzPattern()
+            }
+        }
+        phase = MafiaPhase.NIGHT_SUMMARY
+    }
+
+    fun advanceFrom(current: MafiaPhase) {
+        when (current) {
+            MafiaPhase.NIGHT_MAFIA -> when {
+                hasLivingDoctor -> {
+                    cueStep()
+                    phase = MafiaPhase.NIGHT_DOCTOR
+                }
+                hasLivingDetective -> {
+                    cueStep()
+                    phase = MafiaPhase.NIGHT_DETECTIVE
+                }
+                hasLivingSniperWithShot -> {
+                    cueStep(strong = true)
+                    phase = MafiaPhase.NIGHT_SNIPER
+                }
+                else -> resolveNightAndEnterDawn()
+            }
+            MafiaPhase.NIGHT_DOCTOR -> when {
+                hasLivingDetective -> {
+                    cueStep()
+                    phase = MafiaPhase.NIGHT_DETECTIVE
+                }
+                hasLivingSniperWithShot -> {
+                    cueStep(strong = true)
+                    phase = MafiaPhase.NIGHT_SNIPER
+                }
+                else -> resolveNightAndEnterDawn()
+            }
+            MafiaPhase.NIGHT_DETECTIVE -> if (hasLivingSniperWithShot) {
+                cueStep(strong = true)
+                phase = MafiaPhase.NIGHT_SNIPER
+            } else {
+                resolveNightAndEnterDawn()
+            }
+            else -> resolveNightAndEnterDawn()
+        }
+    }
 
     fun finishIfWon(): Boolean {
         val w = MafiaLogic.evaluateWinner(aliveIds, roleMap)
@@ -208,6 +317,7 @@ fun MafiaNarratorGame(
 
                     MafiaScenario.entries.forEach { sc ->
                         val selected = sc == scenario
+                        val eligible = MafiaLogic.supportsScenario(sc, players.size)
                         Surface(
                             onClick = {
                                 sound.playTick()
@@ -219,7 +329,7 @@ fun MafiaNarratorGame(
                             color = if (selected) accent.copy(alpha = 0.2f) else palette.surface,
                             border = BorderStroke(
                                 if (selected) 2.dp else 1.dp,
-                                if (selected) accent else palette.borderAccent.copy(alpha = 0.4f),
+                                if (selected) accent else palette.borderAccent.copy(alpha = if (eligible) 0.4f else 0.2f),
                             ),
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -242,6 +352,13 @@ fun MafiaNarratorGame(
                                         style = MaterialTheme.typography.bodySmall,
                                         color = palette.textSecondary,
                                     )
+                                    if (!eligible) {
+                                        Text(
+                                            text = "نیازمند ${sc.minPlayers.toFa()} تا ${sc.maxPlayers.toFa()} بازیکن",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = palette.dangerLight,
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -269,9 +386,37 @@ fun MafiaNarratorGame(
                         }
                     }
 
-                    if (!MafiaLogic.supportsPlayerCount(players.size)) {
+                    Surface(
+                        onClick = {
+                            nightCuesEnabled = !nightCuesEnabled
+                            if (nightCuesEnabled) {
+                                sound.playTick()
+                                sound.vibrateLight()
+                            }
+                        },
+                        shape = RoundedCornerShape(16.dp),
+                        color = palette.surface,
+                        border = BorderStroke(
+                            1.dp,
+                            if (nightCuesEnabled) palette.primaryLight.copy(alpha = 0.55f) else palette.borderAccent.copy(alpha = 0.3f),
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(50.dp)
+                            .testTag("mafia_night_cues_toggle"),
+                    ) {
+                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 12.dp)) {
+                            Text(
+                                text = if (nightCuesEnabled) "🔔 افکت صوتی و لرزش مراحل شب فعال است" else "🔕 مراحل شب بی‌صدا و بدون لرزش",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = if (nightCuesEnabled) palette.primaryLight else palette.textSecondary,
+                            )
+                        }
+                    }
+
+                    if (!canStartSelectedScenario) {
                         Text(
-                            text = "برای اجرای مافیا به ۴ تا ۱۲ بازیکن نیاز است؛ تعداد فعلی: ${players.size.toFa()}.",
+                            text = "برای این سناریو به ${scenario.minPlayers.toFa()} تا ${scenario.maxPlayers.toFa()} بازیکن نیاز است؛ تعداد فعلی: ${players.size.toFa()}.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = palette.dangerLight,
                             textAlign = TextAlign.Center,
@@ -280,18 +425,22 @@ fun MafiaNarratorGame(
                     }
 
                     Button(
-                        enabled = MafiaLogic.supportsPlayerCount(players.size),
+                        enabled = canStartSelectedScenario,
                         onClick = {
                             sound.playTombak()
                             roleMap = MafiaLogic.dealRoles(players, scenario)
                             eliminatedIds.clear()
                             nightCount = 1
                             dealIdx = 0
+                            armorIntact = true
+                            sniperShotsLeft = 1
+                            mayorVetoAvailable = true
                             scoresAwarded = false
                             winner = MafiaWinner.ONGOING
                             mafiaTargetId = null
                             doctorSaveId = null
                             detectiveTargetId = null
+                            sniperTargetId = null
                             phase = MafiaPhase.DEAL_HANDOFF
                         },
                         colors = ButtonDefaults.buttonColors(
@@ -364,6 +513,7 @@ fun MafiaNarratorGame(
                                 dealIdx++
                                 phase = MafiaPhase.DEAL_HANDOFF
                             } else {
+                                cueStep(strong = true)
                                 phase = MafiaPhase.NIGHT_INTRO
                             }
                         },
@@ -416,7 +566,7 @@ fun MafiaNarratorGame(
                                 textAlign = TextAlign.Center,
                             )
                             Text(
-                                text = "افراد زنده: ${alivePlayers.size.toFa()} نفر",
+                                text = "افراد زنده: ${alivePlayers.size.toFa()} نفر${if (scenario == MafiaScenario.PRO) " • تیر تک‌تیرانداز: ${sniperShotsLeft.toFa()}" else ""}",
                                 style = MaterialTheme.typography.labelLarge,
                                 color = palette.secondaryLight,
                             )
@@ -425,10 +575,11 @@ fun MafiaNarratorGame(
 
                     Button(
                         onClick = {
-                            sound.playTombak()
+                            cueStep(strong = true)
                             mafiaTargetId = null
                             doctorSaveId = null
                             detectiveTargetId = null
+                            sniperTargetId = null
                             phase = MafiaPhase.NIGHT_MAFIA
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = palette.textPrimary),
@@ -457,24 +608,7 @@ fun MafiaNarratorGame(
                         onSelect = { mafiaTargetId = it; sound.playTick() },
                     )
                     Button(
-                        onClick = {
-                            sound.playTick()
-                            phase = when {
-                                hasLivingDoctor -> MafiaPhase.NIGHT_DOCTOR
-                                hasLivingDetective -> MafiaPhase.NIGHT_DETECTIVE
-                                else -> {
-                                    val res = MafiaLogic.resolveNight(mafiaTargetId, null)
-                                    val victim = players.firstOrNull { it.id == res.eliminatedId }
-                                    if (victim != null) eliminatedIds.add(victim.id)
-                                    lastNightSummary = if (victim != null) {
-                                        "دیشب ${victim.avatar} ${victim.name} از بازی خارج شد."
-                                    } else {
-                                        "دیشب کسی از بازی خارج نشد!"
-                                    }
-                                    MafiaPhase.NIGHT_SUMMARY
-                                }
-                            }
-                        },
+                        onClick = { advanceFrom(MafiaPhase.NIGHT_MAFIA) },
                         enabled = mafiaTargetId != null,
                         colors = ButtonDefaults.buttonColors(containerColor = palette.primary, contentColor = palette.backgroundDeep),
                         shape = RoundedCornerShape(18.dp),
@@ -498,22 +632,7 @@ fun MafiaNarratorGame(
                         onSelect = { doctorSaveId = it; sound.playTick() },
                     )
                     Button(
-                        onClick = {
-                            sound.playTick()
-                            if (hasLivingDetective) {
-                                phase = MafiaPhase.NIGHT_DETECTIVE
-                            } else {
-                                val res = MafiaLogic.resolveNight(mafiaTargetId, doctorSaveId)
-                                val victim = players.firstOrNull { it.id == res.eliminatedId }
-                                if (victim != null) eliminatedIds.add(victim.id)
-                                lastNightSummary = when {
-                                    res.wasSaved -> "معجزه شد! دکتر دیشب هدف را دقیقاً نجات داد و کسی خارج نشد! 🎉"
-                                    victim != null -> "دیشب ${victim.avatar} ${victim.name} از دور خارج شد."
-                                    else -> "شب آرام گذشت و کسی خارج نشد!"
-                                }
-                                phase = MafiaPhase.NIGHT_SUMMARY
-                            }
-                        },
+                        onClick = { advanceFrom(MafiaPhase.NIGHT_DOCTOR) },
                         enabled = doctorSaveId != null,
                         colors = ButtonDefaults.buttonColors(containerColor = palette.success, contentColor = palette.backgroundDeep),
                         shape = RoundedCornerShape(18.dp),
@@ -559,24 +678,56 @@ fun MafiaNarratorGame(
                         }
                     }
                     Button(
-                        onClick = {
-                            sound.playWin()
-                            val res = MafiaLogic.resolveNight(mafiaTargetId, doctorSaveId)
-                            val victim = players.firstOrNull { it.id == res.eliminatedId }
-                            if (victim != null) eliminatedIds.add(victim.id)
-                            lastNightSummary = when {
-                                res.wasSaved -> "معجزه شد! دکتر دیشب هدف را دقیقاً نجات داد و کسی خارج نشد! 🎉"
-                                victim != null -> "دیشب ${victim.avatar} ${victim.name} از دور خارج شد."
-                                else -> "شب آرام گذشت و کسی خارج نشد!"
-                            }
-                            phase = MafiaPhase.NIGHT_SUMMARY
-                        },
+                        onClick = { advanceFrom(MafiaPhase.NIGHT_DETECTIVE) },
                         enabled = detectiveTargetId != null,
                         colors = ButtonDefaults.buttonColors(containerColor = palette.primary, contentColor = palette.backgroundDeep),
                         shape = RoundedCornerShape(18.dp),
                         modifier = Modifier.fillMaxWidth().height(56.dp),
                     ) {
-                        Text("صبح شد — اعلام نتیجه‌ی شب", fontWeight = FontWeight.Bold)
+                        Text(
+                            text = if (hasLivingSniperWithShot) "ثبت استعلام و ادامه‌ی شب" else "صبح شد — اعلام نتیجه‌ی شب",
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                }
+
+                MafiaPhase.NIGHT_SNIPER -> {
+                    val sniperLabel = if (gentleWording) "نگهبان شب" else "تک‌تیرانداز"
+                    NarratorStepCard(
+                        emoji = "🎯",
+                        title = "بیدار شدن $sniperLabel",
+                        prompt = "فقط ۱ تیر در کل بازی دارد! اگر به ${if (gentleWording) "شبرو" else "مافیا"} بزند حذف می‌شود؛ اگر اشتباه بزند خودش حذف می‌شود!",
+                        accent = palette.primaryLight,
+                    )
+                    PlayerTargetGrid(
+                        players = alivePlayers,
+                        selectedId = sniperTargetId,
+                        accent = palette.primaryLight,
+                        onSelect = { sniperTargetId = it; sound.playTick() },
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        OutlinedButton(
+                            onClick = {
+                                sniperTargetId = null
+                                advanceFrom(MafiaPhase.NIGHT_SNIPER)
+                            },
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier.weight(1f).height(54.dp).testTag("mafia_sniper_skip_button"),
+                        ) {
+                            Text("شلیک نمی‌کند")
+                        }
+                        Button(
+                            onClick = { advanceFrom(MafiaPhase.NIGHT_SNIPER) },
+                            enabled = sniperTargetId != null,
+                            colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = palette.textPrimary),
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier.weight(1.2f).height(54.dp).testTag("mafia_sniper_fire_button"),
+                        ) {
+                            Text("ثبت شلیک و طلوع!", fontWeight = FontWeight.Bold)
+                        }
                     }
                 }
 
@@ -596,7 +747,7 @@ fun MafiaNarratorGame(
                             Text("روز ${nightCount.toFa()} آغاز شد!", style = MaterialTheme.typography.headlineLarge, color = palette.primaryLight)
                             Text(
                                 text = lastNightSummary,
-                                style = MaterialTheme.typography.titleLarge,
+                                style = MaterialTheme.typography.titleMedium.copy(lineHeight = 26.sp),
                                 color = palette.textPrimary,
                                 textAlign = TextAlign.Center,
                             )
@@ -626,6 +777,14 @@ fun MafiaNarratorGame(
                         color = palette.textSecondary,
                         textAlign = TextAlign.Center,
                     )
+                    if (scenario == MafiaScenario.PRO) {
+                        Text(
+                            text = "زره: ${if (armorIntact) "سالم 🛡️" else "شکسته"} • تیر: ${sniperShotsLeft.toFa()} 🎯 • وتوی شهردار: ${if (mayorVetoAvailable) "آماده 🏛️" else "استفاده‌شده"}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = palette.primaryLight,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -658,7 +817,7 @@ fun MafiaNarratorGame(
                         Button(
                             onClick = {
                                 timerRunning = false
-                                sound.playTombak()
+                                cueStep(strong = true)
                                 phase = MafiaPhase.DAY_VOTE
                             },
                             colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = palette.textPrimary),
@@ -685,16 +844,42 @@ fun MafiaNarratorGame(
                         accent = accent,
                         onSelect = { targetId ->
                             sound.playBuzz()
+                            if (nightCuesEnabled) sound.vibrateBuzzPattern()
                             eliminatedIds.add(targetId)
                             if (!finishIfWon()) {
                                 nightCount++
+                                cueStep(strong = true)
                                 phase = MafiaPhase.NIGHT_INTRO
                             }
                         },
                     )
+                    if (hasLivingMayorWithVeto) {
+                        Button(
+                            onClick = {
+                                mayorVetoAvailable = false
+                                if (nightCuesEnabled) {
+                                    sound.playWin()
+                                    sound.vibrateWinPattern()
+                                }
+                                nightCount++
+                                phase = MafiaPhase.NIGHT_INTRO
+                            },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = palette.secondary,
+                                contentColor = palette.backgroundDeep,
+                            ),
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(52.dp)
+                                .testTag("mafia_mayor_veto_button"),
+                        ) {
+                            Text("🏛️ لغو اخراج با وتوی ${if (gentleWording) "بزرگ محله" else "شهردار"} (۱ بار)", fontWeight = FontWeight.Bold)
+                        }
+                    }
                     OutlinedButton(
                         onClick = {
-                            sound.playTick()
+                            cueStep(strong = true)
                             nightCount++
                             phase = MafiaPhase.NIGHT_INTRO
                         },
@@ -737,7 +922,6 @@ fun MafiaNarratorGame(
                         }
                     }
 
-                    // Reveal all roles cleanly at end of game
                     Column(
                         modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(6.dp),

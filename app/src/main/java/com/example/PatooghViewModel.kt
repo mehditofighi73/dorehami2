@@ -351,6 +351,21 @@ class PatooghViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    fun toggleGoldenRound() {
+        sound.playWin()
+        _uiState.update { state ->
+            val enabled = !state.settings.goldenRoundEnabled
+            val newSettings = state.settings.copy(goldenRoundEnabled = enabled)
+            storage.saveSettings(newSettings)
+            val line = if (enabled) {
+                "✨ دور طلایی فعال شد! بازی بعدی ۲ برابر امتیاز/ستاره می‌دهد."
+            } else {
+                "دور طلایی خاموش شد و امتیازدهی به حالت عادی برگشت."
+            }
+            state.copy(settings = newSettings, naqqalLine = line)
+        }
+    }
+
     fun setTonightStake(stake: String) {
         sound.playTick()
         val cleaned = stake.trim().take(60)
@@ -580,12 +595,25 @@ class PatooghViewModel(application: Application) : AndroidViewModel(application)
 
     fun awardMatchScores(deltas: Map<String, Int>) {
         if (deltas.isEmpty()) return
-        val applied = if (_uiState.value.settings.starScoringEnabled) {
+        val settings = _uiState.value.settings
+        val baseApplied = if (settings.starScoringEnabled) {
             StarScoring.toStars(deltas)
         } else {
             deltas
         }
-        addScores(applied)
+        val goldenActive = settings.goldenRoundEnabled
+        val finalApplied = StarScoring.applyGoldenRound(baseApplied, goldenActive)
+        addScores(finalApplied)
+        if (goldenActive && finalApplied.values.any { it > 0 }) {
+            _uiState.update { state ->
+                val resetSettings = state.settings.copy(goldenRoundEnabled = false)
+                storage.saveSettings(resetSettings)
+                state.copy(
+                    settings = resetSettings,
+                    naqqalLine = "✨ امتیاز دور طلایی (×۲) ثبت شد! بازی بعدی دوباره عادی است.",
+                )
+            }
+        }
     }
 
     fun awardSingleMatchWinner(playerId: String, rawDelta: Int) {

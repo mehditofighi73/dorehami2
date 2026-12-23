@@ -26,7 +26,7 @@ enum class GameId(
 ) {
     SHAHNAMEH_TONIGHT(
         title = "شاهنامه‌ی امشب",
-        subtitle = "خاطره‌گویی + مسابقه‌ی شعر گنجور",
+        subtitle = "خاطره‌گویی + گنجور (شاهنامه و گلستان)",
         emoji = "📜",
         minPlayers = 2,
         ruleLines = listOf(
@@ -314,6 +314,7 @@ data class AppSettings(
     val aiFeaturesEnabled: Boolean = false,
     val starScoringEnabled: Boolean = true,
     val tonightStake: String = "",
+    val goldenRoundEnabled: Boolean = false,
 )
 
 /**
@@ -413,6 +414,17 @@ object StarScoring {
                 else -> 1
             }
         }
+    }
+
+    /**
+     * Optional one-round catch-up multiplier: doubles positive awards for the next match.
+     */
+    fun applyGoldenRound(
+        appliedDeltas: Map<String, Int>,
+        goldenRoundEnabled: Boolean,
+    ): Map<String, Int> {
+        if (!goldenRoundEnabled) return appliedDeltas
+        return appliedDeltas.mapValues { (_, delta) -> if (delta > 0) delta * 2 else delta }
     }
 }
 

@@ -67,6 +67,7 @@ import com.example.core.toFa
 import com.example.data.GameId
 import com.example.data.NarrationStyle
 import com.example.data.Player
+import com.example.data.GolestanBank
 import com.example.data.ShahnamehBank
 import com.example.data.ShahnamehChapter
 import com.example.data.ShahnamehPoemBank
@@ -287,7 +288,7 @@ fun ShahnamehTonightGame(
                     ) {
                         Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 8.dp)) {
                             Text(
-                                text = "📚 مسابقه‌ی شعر (${ShahnamehPoemBank.cards.size.toFa()})",
+                                text = "📚 مسابقه‌ی گنجور (${(ShahnamehPoemBank.cards.size + GolestanBank.cards.size).toFa()})",
                                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                                 color = if (!isMemory) palette.backgroundDeep else palette.textPrimary,
                                 maxLines = 1,

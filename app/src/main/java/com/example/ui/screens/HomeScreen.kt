@@ -84,6 +84,7 @@ fun HomeScreen(
     vibrationEnabled: Boolean,
     aiFeaturesEnabled: Boolean = false,
     starScoringEnabled: Boolean = true,
+    goldenRoundEnabled: Boolean = false,
     tonightStake: String = "",
     naqqalLine: String,
     sound: SoundEngine,
@@ -92,6 +93,7 @@ fun HomeScreen(
     onToggleVibration: () -> Unit,
     onToggleAiFeatures: () -> Unit = {},
     onToggleStarScoring: () -> Unit = {},
+    onToggleGoldenRound: () -> Unit = {},
     onSetTonightStake: (String) -> Unit = {},
     onAdvanceHost: () -> Unit = {},
     onQuickMatch: () -> Unit = {},
@@ -675,6 +677,37 @@ fun HomeScreen(
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
+                    }
+                }
+            }
+
+            // Optional Golden Round (2x catch-up multiplier for next game only)
+            item {
+                Surface(
+                    onClick = onToggleGoldenRound,
+                    shape = RoundedCornerShape(50.dp),
+                    color = if (goldenRoundEnabled) palette.primary.copy(alpha = 0.24f) else palette.surface,
+                    border = BorderStroke(
+                        if (goldenRoundEnabled) 1.5.dp else 1.dp,
+                        if (goldenRoundEnabled) palette.primaryLight else palette.borderAccent.copy(alpha = 0.35f),
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .testTag("home_golden_round_chip"),
+                ) {
+                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 12.dp)) {
+                        Text(
+                            text = if (goldenRoundEnabled) {
+                                "✨ دور طلایی فعال است: بازی بعدی ×۲ امتیاز! (یک‌باره)"
+                            } else {
+                                "✨ فعال‌کردن دور طلایی (بازی بعدی ×۲ امتیاز برای جبران)"
+                            },
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                            color = if (goldenRoundEnabled) palette.primaryLight else palette.textSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                 }
             }
