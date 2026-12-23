@@ -332,11 +332,17 @@ class DeckManager<T>(initialItems: List<T>) {
 
     fun drawMultiple(count: Int): List<T> {
         if (count <= 0 || masterItems.isEmpty()) return emptyList()
-        if (remaining.isEmpty()) {
-            remaining.addAll(masterItems.shuffled())
+        val drawCount = count.coerceAtMost(masterItems.size)
+        val result = mutableListOf<T>()
+        repeat(drawCount) {
+            if (remaining.isEmpty()) {
+                // Start a new cycle only after exhausting the current deck, while
+                // excluding items already selected in this same batch.
+                remaining.addAll(masterItems.filterNot { item -> item in result }.shuffled())
+            }
+            if (remaining.isNotEmpty()) result.add(remaining.removeAt(0))
         }
-        val drawCount = count.coerceAtMost(remaining.size)
-        return List(drawCount) { remaining.removeAt(0) }
+        return result
     }
 
     fun addFreshCard(item: T, toFront: Boolean = true) {
