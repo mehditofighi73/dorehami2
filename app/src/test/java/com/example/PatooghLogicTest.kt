@@ -56,7 +56,7 @@ class PatooghLogicTest {
     }
 
     @Test
-    fun `deck manager never repeats within a partial multi-card draw`() {
+    fun `deck manager keeps requested batch size without in-batch repeats across reshuffle`() {
         val items = listOf("الف", "ب", "پ", "ت")
         val deck = DeckManager(items)
 
@@ -64,13 +64,14 @@ class PatooghLogicTest {
         assertEquals(3, firstPass.size)
         assertEquals(3, firstPass.toSet().size)
 
-        val lastCard = deck.drawMultiple(3)
-        assertEquals(1, lastCard.size)
-        assertTrue(lastCard.none { it in firstPass })
+        // Only one card remains in the current cycle. The next batch must still
+        // contain three distinct cards after the deck is reshuffled.
+        val nextBatch = deck.drawMultiple(3)
+        assertEquals(3, nextBatch.size)
+        assertEquals(3, nextBatch.toSet().size)
 
-        val nextPass = deck.drawMultiple(3)
-        assertEquals(3, nextPass.size)
-        assertEquals(3, nextPass.toSet().size)
+        assertEquals(4, deck.allItems().toSet().size)
+        assertTrue(deck.drawMultiple(0).isEmpty())
     }
 
     @Test
