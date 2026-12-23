@@ -561,3 +561,115 @@ fun GeminiFreshCardButton(
         }
     }
 }
+
+/**
+ * Reusable «پاس‌دادن امن گوشی» privacy shield for pass-and-play games.
+ * Keeps previous player's content hidden until the next player explicitly taps ready.
+ */
+@Composable
+fun SafeHandoffCard(
+    targetPlayerName: String,
+    targetPlayerAvatar: String,
+    subtitle: String,
+    progressLabel: String,
+    buttonLabel: String,
+    accentColor: Color,
+    onReady: () -> Unit,
+    modifier: Modifier = Modifier,
+    testTag: String = "safe_handoff_ready_button",
+) {
+    val palette = PatooghColors.current
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Surface(
+            shape = RoundedCornerShape(50.dp),
+            color = accentColor.copy(alpha = 0.18f),
+            border = BorderStroke(1.dp, accentColor.copy(alpha = 0.7f)),
+        ) {
+            Text(
+                text = progressLabel,
+                style = MaterialTheme.typography.labelLarge,
+                color = accentColor,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+            )
+        }
+
+        Surface(
+            shape = RoundedCornerShape(26.dp),
+            color = palette.surfaceElevated,
+            border = BorderStroke(2.dp, accentColor),
+            shadowElevation = 6.dp,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(accentColor.copy(alpha = 0.18f), palette.surfaceElevated)
+                        )
+                    )
+                    .padding(28.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(64.dp)
+                        .clip(CircleShape)
+                        .background(accentColor.copy(alpha = 0.16f))
+                        .border(1.5.dp, accentColor.copy(alpha = 0.6f), CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Lock,
+                        contentDescription = "پرده امن گوشی",
+                        tint = accentColor,
+                        modifier = Modifier.size(30.dp),
+                    )
+                }
+                Text(
+                    text = "گوشی را امن بدهید به:",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = palette.textSecondary,
+                )
+                Text(
+                    text = "$targetPlayerAvatar $targetPlayerName",
+                    style = MaterialTheme.typography.displayMedium,
+                    color = palette.primaryLight,
+                    textAlign = TextAlign.Center,
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = palette.textSecondary,
+                    textAlign = TextAlign.Center,
+                )
+            }
+        }
+
+        Button(
+            onClick = onReady,
+            colors = ButtonDefaults.buttonColors(
+                containerColor = accentColor,
+                contentColor = palette.backgroundDeep,
+            ),
+            shape = RoundedCornerShape(18.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp)
+                .testTag(testTag),
+        ) {
+            Icon(Icons.Rounded.Visibility, contentDescription = null)
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = buttonLabel,
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+            )
+        }
+    }
+}
+

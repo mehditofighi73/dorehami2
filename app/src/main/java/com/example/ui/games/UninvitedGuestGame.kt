@@ -54,6 +54,7 @@ import com.example.core.toFa
 import com.example.data.GameId
 import com.example.data.LocationItem
 import com.example.data.LocationsBank
+import com.example.data.NewGamesBank
 import com.example.data.Player
 import com.example.ui.components.HoldToRevealCard
 import com.example.ui.components.PatooghTopBar
@@ -89,7 +90,9 @@ fun UninvitedGuestGame(
     val accent = GameId.UNINVITED_GUEST.accentColor
 
     var roundSeed by remember { mutableIntStateOf(0) }
+    var useSimilarWordMode by rememberSaveable { mutableStateOf(false) }
     val location = remember(roundSeed) { drawLocation() }
+    val wordPair = remember(roundSeed) { NewGamesBank.similarWordPairs.random() }
     val guestIndex = remember(roundSeed, players.size) {
         players.indices.random()
     }
@@ -147,6 +150,50 @@ fun UninvitedGuestGame(
                 GuestPhase.REVEAL_ROLES -> {
                     val currentPlayer = players[currentRevealIdx]
                     val isGuest = currentRevealIdx == guestIndex
+                    if (currentRevealIdx == 0) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Surface(
+                                onClick = { sound.playTick(); useSimilarWordMode = false },
+                                shape = RoundedCornerShape(14.dp),
+                                color = if (!useSimilarWordMode) accent.copy(alpha = 0.24f) else palette.surface,
+                                border = BorderStroke(1.dp, if (!useSimilarWordMode) accent else palette.borderAccent.copy(alpha = 0.35f)),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(48.dp)
+                                    .testTag("guest_mode_location"),
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(
+                                        text = "📍 مکان مشترک",
+                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = if (!useSimilarWordMode) FontWeight.Bold else FontWeight.Normal),
+                                        color = if (!useSimilarWordMode) accent else palette.textSecondary,
+                                    )
+                                }
+                            }
+                            Surface(
+                                onClick = { sound.playTick(); useSimilarWordMode = true },
+                                shape = RoundedCornerShape(14.dp),
+                                color = if (useSimilarWordMode) palette.secondary.copy(alpha = 0.24f) else palette.surface,
+                                border = BorderStroke(1.dp, if (useSimilarWordMode) palette.secondaryLight else palette.borderAccent.copy(alpha = 0.35f)),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(48.dp)
+                                    .testTag("guest_mode_word_impostor"),
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(
+                                        text = "🔑 نفوذیِ واژه",
+                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = if (useSimilarWordMode) FontWeight.Bold else FontWeight.Normal),
+                                        color = if (useSimilarWordMode) palette.secondaryLight else palette.textSecondary,
+                                    )
+                                }
+                            }
+                        }
+                    }
+
                     Text(
                         text = "گوشی را بدهید به:",
                         style = MaterialTheme.typography.titleMedium,
@@ -172,7 +219,27 @@ fun UninvitedGuestGame(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
-                            if (isGuest) {
+                            if (useSimilarWordMode) {
+                                val shownWord = if (isGuest) wordPair.impostorWord else wordPair.citizenWord
+                                Text("🔑", fontSize = 42.sp)
+                                Text(
+                                    text = "واژه‌ی محرمانه‌ی تو (${wordPair.category}):",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = palette.secondaryLight,
+                                )
+                                Text(
+                                    text = shownWord,
+                                    style = MaterialTheme.typography.displayMedium,
+                                    color = palette.primaryLight,
+                                    textAlign = TextAlign.Center,
+                                )
+                                Text(
+                                    text = "شاید واژه‌ی تو کمی با بقیه فرق داشته باشه! خیلی ریز توضیح بده تا خودت رو لو ندی.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = palette.textSecondary,
+                                    textAlign = TextAlign.Center,
+                                )
+                            } else if (isGuest) {
                                 Text("🕵️", fontSize = 48.sp)
                                 Text(
                                     text = "تو «مهمون ناخونده» هستی!",
@@ -362,18 +429,37 @@ fun UninvitedGuestGame(
                             val picked = votedPlayerId ?: return@Button
                             guestCaught = picked == guestPlayer.id
                             if (guestCaught) {
-                                sound.playKettleWhistle()
-                                phase = GuestPhase.GUEST_LAST_GUESS
+                                if (useSimilarWordMode) {
+                                    sound.playApplause()
+                                    val winners = players.filter { it.id != guestPlayer.id }.associate { it.id to 4 }
+                                    onAddScores(winners)
+                                    loserId = guestPlayer.id
+                                    resultMessage = "آفرین! نفوذی (${guestPlayer.name}) لو رفت! واژه‌ی جمع «${wordPair.citizenWord}» بود و واژه‌ی نفوذی «${wordPair.impostorWord}»."
+                                    onRecordMatch(
+                                        "نفوذیِ واژه",
+                                        "جمع میزبانان",
+                                        "«${wordPair.citizenWord}» vs «${wordPair.impostorWord}»",
+                                    )
+                                    phase = GuestPhase.RESULT
+                                } else {
+                                    sound.playKettleWhistle()
+                                    phase = GuestPhase.GUEST_LAST_GUESS
+                                }
                             } else {
                                 sound.playBuzz()
                                 val deltas = mapOf(guestPlayer.id to 8)
                                 onAddScores(deltas)
                                 loserId = picked
-                                resultMessage = "اشتباه گرفتید! مهمون ناخونده ${guestPlayer.avatar} ${guestPlayer.name} بود و ۸ امتیاز برد!"
+                                val revealInfo = if (useSimilarWordMode) {
+                                    "واژه‌ی جمع «${wordPair.citizenWord}» و واژه‌ی نفوذی «${wordPair.impostorWord}» بود!"
+                                } else {
+                                    "مکان «${location.name}» بود!"
+                                }
+                                resultMessage = "اشتباه گرفتید! ${guestPlayer.avatar} ${guestPlayer.name} برنده شد و ۸ امتیاز گرفت! $revealInfo"
                                 onRecordMatch(
-                                    "مهمون ناخونده",
+                                    if (useSimilarWordMode) "نفوذیِ واژه" else "مهمون ناخونده",
                                     "مهمون (${guestPlayer.name})",
-                                    "مکان «${location.name}» • ناخونده فرار کرد (+۸)",
+                                    if (useSimilarWordMode) "فرار موفق با «${wordPair.impostorWord}» (+۸)" else "مکان «${location.name}» • ناخونده فرار کرد (+۸)",
                                 )
                                 phase = GuestPhase.RESULT
                             }
@@ -492,9 +578,14 @@ fun UninvitedGuestGame(
                                 textAlign = TextAlign.Center,
                             )
                             Text(
-                                text = "مکان اصلی: ${location.name}",
+                                text = if (useSimilarWordMode) {
+                                    "واژه‌ی اصلی: ${wordPair.citizenWord}  •  واژه‌ی نفوذی: ${wordPair.impostorWord}"
+                                } else {
+                                    "مکان اصلی: ${location.name}"
+                                },
                                 style = MaterialTheme.typography.titleMedium,
                                 color = palette.secondaryLight,
+                                textAlign = TextAlign.Center,
                             )
                         }
                     }

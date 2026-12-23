@@ -196,9 +196,15 @@ fun HaftSangGame(
     val activeTeamColor = if (activeTeam == 1) accent else palette.primaryLight
     val effectiveStyle = pickEffectiveStyle(mode, stonesDown)
 
+    val isTrailingTeam = (activeTeam == 1 && team2Score - team1Score >= 2) ||
+        (activeTeam == 2 && team1Score - team2Score >= 2)
+    val isComebackDoubleRound = isTrailingTeam && currentRound == totalRounds
+
     fun startNewTurn() {
         stonesDown = 0
-        passesLeft = 2
+        val trailingNow = (activeTeam == 1 && team2Score - team1Score >= 2) ||
+            (activeTeam == 2 && team1Score - team2Score >= 2)
+        passesLeft = if (trailingNow) 3 else 2
         isPaused = false
         secondsLeft = turnDurationSec
         turnLog.clear()
@@ -211,7 +217,9 @@ fun HaftSangGame(
         val hitPoints = turnLog.filter { it.outcome == CardOutcome.HIT }.sumOf { it.points }
         val hitCount = turnLog.count { it.outcome == CardOutcome.HIT }
         val fullTower = hitCount >= 7
-        return (hitPoints + (if (fullTower) 5 else 0)) to fullTower
+        val base = hitPoints + (if (fullTower) 5 else 0)
+        val total = if (isComebackDoubleRound) base * 2 else base
+        return total to fullTower
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -575,6 +583,27 @@ fun HaftSangGame(
 
                     HaftSangTower(stonesDown = 0, accentColor = activeTeamColor)
 
+                    if (isTrailingTeam) {
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = palette.success.copy(alpha = 0.16f),
+                            border = BorderStroke(1.dp, palette.success),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(
+                                text = if (isComebackDoubleRound) {
+                                    "🔥 فرصت طلایی جبران: ۱ پاس اضافه + امتیاز دوبرابر (×۲) در دور آخر!"
+                                } else {
+                                    "🤝 قانون جبران فعال است: این نوبت ۱ پاس اضافه دارید!"
+                                },
+                                style = MaterialTheme.typography.labelLarge,
+                                color = palette.success,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.padding(10.dp),
+                            )
+                        }
+                    }
+
                     if (useTwist) {
                         Surface(
                             shape = RoundedCornerShape(16.dp),
@@ -847,7 +876,11 @@ fun HaftSangGame(
                                 textAlign = TextAlign.Center,
                             )
                             Text(
-                                text = "مجموع این نوبت: +${turnPoints.toFa()} امتیاز",
+                                text = if (isComebackDoubleRound) {
+                                    "مجموع این نوبت (×۲ جبران): +${turnPoints.toFa()} امتیاز"
+                                } else {
+                                    "مجموع این نوبت: +${turnPoints.toFa()} امتیاز"
+                                },
                                 style = MaterialTheme.typography.titleLarge,
                                 color = palette.success,
                             )

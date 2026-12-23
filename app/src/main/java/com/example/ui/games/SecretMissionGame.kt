@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.AlertDialog
@@ -29,9 +30,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -44,7 +44,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.core.SoundEngine
 import com.example.core.toFa
+import com.example.data.ActiveMissionSession
 import com.example.data.GameId
+import com.example.data.MissionOutcome
+import com.example.data.MissionPhase
 import com.example.data.NewGamesBank
 import com.example.data.Player
 import com.example.ui.components.HoldToRevealCard
@@ -52,12 +55,12 @@ import com.example.ui.components.PatooghTopBar
 import com.example.ui.theme.AppThemeMode
 import com.example.ui.theme.PatooghColors
 
-private enum class MissionPhase { ASSIGN, BOARD, REVEAL }
-private enum class MissionOutcome { ACTIVE, COMPLETED, BUSTED }
-
 @Composable
 fun SecretMissionGame(
     players: List<Player>,
+    savedSession: ActiveMissionSession?,
+    onSaveSession: (ActiveMissionSession) -> Unit,
+    onClearSession: () -> Unit,
     sound: SoundEngine,
     themeMode: AppThemeMode,
     soundEnabled: Boolean,
@@ -71,16 +74,30 @@ fun SecretMissionGame(
     val palette = PatooghColors.current
     val accent = GameId.SECRET_MISSION.accentColor
 
-    val missions = remember(players) {
+    fun buildFreshSession(): ActiveMissionSession {
         val shuffled = NewGamesBank.secretMissions.shuffled()
-        players.mapIndexed { idx, p -> p.id to shuffled[idx % shuffled.size] }.toMap()
+        val assigned = players.mapIndexed { idx, p -> p.id to shuffled[idx % shuffled.size] }.toMap()
+        return ActiveMissionSession(missions = assigned, phase = MissionPhase.ASSIGN, assignIdx = 0)
     }
-    val outcomes = remember { mutableStateMapOf<String, MissionOutcome>() }
-    val detectorMap = remember { mutableStateMapOf<String, String>() }
-    var phase by remember { mutableStateOf(MissionPhase.ASSIGN) }
-    var assignIdx by remember { mutableIntStateOf(0) }
+
+    // Reuse saved session if it covers the current players; otherwise deal a fresh set.
+    val session = remember(savedSession, players) {
+        val hasAllPlayers = savedSession != null && players.all { it.id in savedSession.missions }
+        if (hasAllPlayers) savedSession else buildFreshSession()
+    }
+
+    LaunchedEffect(session) {
+        if (savedSession != session && session.missions.isNotEmpty()) {
+            onSaveSession(session)
+        }
+    }
+
     var bustedPickerTarget by remember { mutableStateOf<Player?>(null) }
-    var committed by remember { mutableStateOf(false) }
+    var showResetConfirm by remember { mutableStateOf(false) }
+
+    fun updateSession(next: ActiveMissionSession) {
+        onSaveSession(next)
+    }
 
     Column(modifier = Modifier.fillMaxSize()) {
         PatooghTopBar(
@@ -102,10 +119,11 @@ fun SecretMissionGame(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            when (phase) {
+            when (session.phase) {
                 MissionPhase.ASSIGN -> {
-                    val p = players.getOrNull(assignIdx) ?: return@Column
-                    val missionText = missions[p.id].orEmpty()
+                    val safeIdx = session.assignIdx.coerceIn(0, players.lastIndex.coerceAtLeast(0))
+                    val p = players.getOrNull(safeIdx) ?: return@Column
+                    val missionText = session.missions[p.id].orEmpty()
 
                     Surface(
                         shape = RoundedCornerShape(50.dp),
@@ -113,7 +131,7 @@ fun SecretMissionGame(
                         border = BorderStroke(1.dp, accent),
                     ) {
                         Text(
-                            text = "نفر ${(assignIdx + 1).toFa()} از ${players.size.toFa()} • پخش محرمانه",
+                            text = "نفر ${(safeIdx + 1).toFa()} از ${players.size.toFa()} • پخش محرمانه (ذخیره‌شده)",
                             style = MaterialTheme.typography.labelLarge,
                             color = accent,
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
@@ -159,10 +177,10 @@ fun SecretMissionGame(
                     Button(
                         onClick = {
                             sound.playTombak()
-                            if (assignIdx < players.lastIndex) {
-                                assignIdx++
+                            if (safeIdx < players.lastIndex) {
+                                updateSession(session.copy(assignIdx = safeIdx + 1))
                             } else {
-                                phase = MissionPhase.BOARD
+                                updateSession(session.copy(phase = MissionPhase.BOARD))
                             }
                         },
                         colors = ButtonDefaults.buttonColors(
@@ -176,7 +194,7 @@ fun SecretMissionGame(
                             .testTag("mission_next_player_button"),
                     ) {
                         Text(
-                            text = if (assignIdx < players.lastIndex) "دیدم، بده به نفر بعدی" else "همه گرفتند! شروع دورهمی",
+                            text = if (safeIdx < players.lastIndex) "دیدم، بده به نفر بعدی" else "همه گرفتند! شروع دورهمی",
                             style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                         )
                     }
@@ -194,9 +212,9 @@ fun SecretMissionGame(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
-                            Text("🕵️‍♂️ مأموریت‌ها در جریان است!", style = MaterialTheme.typography.headlineMedium, color = accent)
+                            Text("🕵️‍♂️ مأموریت‌ها ذخیره و در جریان است!", style = MaterialTheme.typography.headlineMedium, color = accent, textAlign = TextAlign.Center)
                             Text(
-                                text = "توی کل دورهمی حواستون باشه! هرکس مأموریتش رو بی‌سروصدا انجام داد «انجام شد» بزنید؛ اگر کسی مشکوک شد و درست حدس زد، «لو رفت» بزنید.",
+                                text = "خیالتان راحت! حتی اگر الان بیرون بروید و بازی دیگری اجرا کنید، این مأموریت‌ها محفوظ می‌مانند تا برگردید.",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = palette.textSecondary,
                                 textAlign = TextAlign.Center,
@@ -205,7 +223,7 @@ fun SecretMissionGame(
                     }
 
                     players.forEach { p ->
-                        val status = outcomes[p.id] ?: MissionOutcome.ACTIVE
+                        val status = session.outcomes[p.id] ?: MissionOutcome.ACTIVE
                         Surface(
                             shape = RoundedCornerShape(20.dp),
                             color = palette.surface,
@@ -255,7 +273,9 @@ fun SecretMissionGame(
                                         Button(
                                             onClick = {
                                                 sound.playWin()
-                                                outcomes[p.id] = MissionOutcome.COMPLETED
+                                                updateSession(
+                                                    session.copy(outcomes = session.outcomes + (p.id to MissionOutcome.COMPLETED))
+                                                )
                                             },
                                             colors = ButtonDefaults.buttonColors(
                                                 containerColor = palette.success,
@@ -295,13 +315,13 @@ fun SecretMissionGame(
 
                     Button(
                         onClick = {
-                            if (!committed) {
+                            if (!session.committed) {
                                 val deltas = mutableMapOf<String, Int>()
                                 players.forEach { p ->
-                                    when (outcomes[p.id]) {
+                                    when (session.outcomes[p.id]) {
                                         MissionOutcome.COMPLETED -> deltas[p.id] = (deltas[p.id] ?: 0) + 5
                                         MissionOutcome.BUSTED -> {
-                                            val detector = detectorMap[p.id]
+                                            val detector = session.detectorMap[p.id]
                                             if (detector != null) {
                                                 deltas[detector] = (deltas[detector] ?: 0) + 3
                                             }
@@ -315,13 +335,14 @@ fun SecretMissionGame(
                                     onRecordMatch(
                                         "مأموریت مخفی",
                                         winner?.name ?: "جمع",
-                                        "${outcomes.count { it.value == MissionOutcome.COMPLETED }.toFa()} مأموریت موفق",
+                                        "${session.outcomes.count { it.value == MissionOutcome.COMPLETED }.toFa()} مأموریت موفق",
                                     )
                                 }
-                                committed = true
+                                updateSession(session.copy(phase = MissionPhase.REVEAL, committed = true))
+                            } else {
+                                updateSession(session.copy(phase = MissionPhase.REVEAL))
                             }
                             sound.playApplause()
-                            phase = MissionPhase.REVEAL
                         },
                         colors = ButtonDefaults.buttonColors(
                             containerColor = palette.primary,
@@ -337,6 +358,20 @@ fun SecretMissionGame(
                         Spacer(Modifier.width(8.dp))
                         Text("افشای همه‌ی مأموریت‌ها و ثبت امتیاز!", fontWeight = FontWeight.Bold)
                     }
+
+                    OutlinedButton(
+                        onClick = { showResetConfirm = true },
+                        border = BorderStroke(1.dp, palette.dangerLight.copy(alpha = 0.6f)),
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("mission_reset_button"),
+                    ) {
+                        Icon(Icons.Rounded.DeleteSweep, contentDescription = null, tint = palette.dangerLight)
+                        Spacer(Modifier.width(6.dp))
+                        Text("پاک‌سازی و شروع دور تازه", color = palette.dangerLight)
+                    }
                 }
 
                 MissionPhase.REVEAL -> {
@@ -347,8 +382,8 @@ fun SecretMissionGame(
                         textAlign = TextAlign.Center,
                     )
                     players.forEach { p ->
-                        val status = outcomes[p.id] ?: MissionOutcome.ACTIVE
-                        val detectorName = detectorMap[p.id]?.let { id -> players.firstOrNull { it.id == id }?.name }
+                        val status = session.outcomes[p.id] ?: MissionOutcome.ACTIVE
+                        val detectorName = session.detectorMap[p.id]?.let { id -> players.firstOrNull { it.id == id }?.name }
                         Surface(
                             shape = RoundedCornerShape(20.dp),
                             color = palette.surfaceElevated,
@@ -375,7 +410,7 @@ fun SecretMissionGame(
                                     )
                                 }
                                 Text(
-                                    text = missions[p.id].orEmpty(),
+                                    text = session.missions[p.id].orEmpty(),
                                     style = MaterialTheme.typography.bodyLarge,
                                     color = palette.textPrimary,
                                 )
@@ -383,18 +418,40 @@ fun SecretMissionGame(
                         }
                     }
 
-                    Button(
-                        onClick = onBack,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = palette.primary,
-                            contentColor = palette.backgroundDeep,
-                        ),
-                        shape = RoundedCornerShape(18.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(54.dp),
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        Text("بازگشت به پاتوق ۲", fontWeight = FontWeight.Bold)
+                        OutlinedButton(
+                            onClick = {
+                                sound.playTombak()
+                                onSaveSession(buildFreshSession())
+                            },
+                            shape = RoundedCornerShape(18.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(54.dp)
+                                .testTag("mission_new_round_button"),
+                        ) {
+                            Text("دور تازه!", fontWeight = FontWeight.Bold)
+                        }
+                        Button(
+                            onClick = {
+                                onClearSession()
+                                onBack()
+                            },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = palette.primary,
+                                contentColor = palette.backgroundDeep,
+                            ),
+                            shape = RoundedCornerShape(18.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(54.dp)
+                                .testTag("mission_finish_and_exit_button"),
+                        ) {
+                            Text("پایان و بازگشت", fontWeight = FontWeight.Bold)
+                        }
                     }
                 }
             }
@@ -418,8 +475,12 @@ fun SecretMissionGame(
                     players.filter { it.id != target.id }.forEach { detector ->
                         OutlinedButton(
                             onClick = {
-                                outcomes[target.id] = MissionOutcome.BUSTED
-                                detectorMap[target.id] = detector.id
+                                updateSession(
+                                    session.copy(
+                                        outcomes = session.outcomes + (target.id to MissionOutcome.BUSTED),
+                                        detectorMap = session.detectorMap + (target.id to detector.id),
+                                    )
+                                )
                                 bustedPickerTarget = null
                                 sound.playTick()
                             },
@@ -435,10 +496,40 @@ fun SecretMissionGame(
             confirmButton = {
                 TextButton(
                     onClick = {
-                        outcomes[target.id] = MissionOutcome.BUSTED
+                        updateSession(
+                            session.copy(outcomes = session.outcomes + (target.id to MissionOutcome.BUSTED))
+                        )
                         bustedPickerTarget = null
                     }
                 ) { Text("خودش لو داد (بدون امتیاز)", color = palette.primaryLight) }
+            },
+        )
+    }
+
+    if (showResetConfirm) {
+        AlertDialog(
+            onDismissRequest = { showResetConfirm = false },
+            containerColor = palette.surfaceElevated,
+            title = { Text("شروع مأموریت‌های تازه؟", color = palette.dangerLight) },
+            text = {
+                Text(
+                    "مأموریت‌های فعلی پاک می‌شوند و برای همه‌ی بازیکن‌ها کارت مخفی جدید پخش می‌شود.",
+                    color = palette.textPrimary,
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showResetConfirm = false
+                        onSaveSession(buildFreshSession())
+                        sound.playTombak()
+                    }
+                ) { Text("بله، دور جدید", color = palette.dangerLight) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showResetConfirm = false }) {
+                    Text("انصراف", color = palette.textSecondary)
+                }
             },
         )
     }

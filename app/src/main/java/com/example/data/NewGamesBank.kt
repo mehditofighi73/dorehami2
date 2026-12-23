@@ -228,4 +228,27 @@ object NewGamesBank {
         "چیزی که با «ب» شروع می‌شه",
         "چیزی که آدم صبح‌ها اول از همه سراغش می‌ره",
     )
+
+    // نفوذیِ واژه‌ی مخفی — 12 clean paired similar Iranian words
+    val similarWordPairs: List<SimilarWordPair> = listOf(
+        SimilarWordPair(citizenWord = "چای دارچین", impostorWord = "قهوه‌ی ترک", category = "نوشیدنی"),
+        SimilarWordPair(citizenWord = "قرمه‌سبزی", impostorWord = "خورش قیمه", category = "غذای ایرانی"),
+        SimilarWordPair(citizenWord = "مترو", impostorWord = "اتوبوس شهری", category = "حمل‌ونقل"),
+        SimilarWordPair(citizenWord = "ته‌دیگ زعفرانی", impostorWord = "نان برشته‌شده", category = "خوراکی"),
+        SimilarWordPair(citizenWord = "سماور", impostorWord = "کتری برقی", category = "لوازم خانه"),
+        SimilarWordPair(citizenWord = "سفر شمال", impostorWord = "سفر کویر", category = "مسافرت"),
+        SimilarWordPair(citizenWord = "کباب کوبیده", impostorWord = "جوجه‌کباب", category = "غذای ایرانی"),
+        SimilarWordPair(citizenWord = "پسته", impostorWord = "بادام هندی", category = "آجیل"),
+        SimilarWordPair(citizenWord = "گل یا پوچ", impostorWord = "سنگ‌کاغذ‌قیچی", category = "بازی دورهمی"),
+        SimilarWordPair(citizenWord = "سفره‌ی هفت‌سین", impostorWord = "شب یلدا", category = "آیین ایرانی"),
+        SimilarWordPair(citizenWord = "باقلوا", impostorWord = "زولبیا و بامیه", category = "شیرینی"),
+        SimilarWordPair(citizenWord = "کوهنوردی", impostorWord = "پیاده‌روی در پارک", category = "تفریح"),
+    )
 }
+
+data class SimilarWordPair(
+    val citizenWord: String,
+    val impostorWord: String,
+    val category: String,
+)
+

@@ -202,6 +202,34 @@ enum class GameId(
         accentHex = 0xFFEF4444,
         recommendedMax = 12,
     ),
+    TELEPHONE_WHISPER(
+        title = "تلفن بی‌سیم ایرانی",
+        subtitle = "جمله می‌چرخه و قاطی می‌شه!",
+        emoji = "📞",
+        minPlayers = 3,
+        ruleLines = listOf(
+            "نفر اول یک جمله‌ی بامزه انتخاب می‌کند یا می‌نویسد؛ فقط نفر بعدی آن را می‌بیند.",
+            "هر بازیکن پشت پرده‌ی امنِ گوشی، جمله را با لحن خودش بازنویسی می‌کند و گوشی را پاس می‌دهد.",
+            "در پایان همه‌ی زنجیره رو می‌شود و جمع به بامزه‌ترین تغییر رأی می‌دهد!"
+        ),
+        accentHex = 0xFF8B5CF6,
+        recommendedMax = 12,
+        isFeatured = true,
+    ),
+    HAFT_SIN_COOP(
+        title = "سفره‌ی هفت‌سین",
+        subtitle = "معمای همکاری بدون حذف!",
+        emoji = "🌱",
+        minPlayers = 2,
+        ruleLines = listOf(
+            "۷ سین سنتی باید به ترتیب درست روی سفره چیده شوند؛ این بازی هیچ بازیکنی را حذف نمی‌کند!",
+            "هر بازیکن فقط سرنخِ مخفی خودش را می‌بیند و نباید آن را کامل نشان بدهد.",
+            "با هم‌فکری جای دو سین را جابه‌جا کنید تا همه‌ی سرنخ‌ها سبز شوند و جمع برنده شود!"
+        ),
+        accentHex = 0xFF22C55E,
+        recommendedMax = 8,
+        isFeatured = true,
+    ),
     HAFEZ_FAL(
         title = "فال حافظ",
         subtitle = "ضمیمه‌ی شب‌نشینی",
@@ -305,3 +333,32 @@ class DeckManager<T>(initialItems: List<T>) {
 
     fun allItems(): List<T> = masterItems.toList()
 }
+
+enum class MissionPhase { ASSIGN, BOARD, REVEAL }
+
+enum class MissionOutcome { ACTIVE, COMPLETED, BUSTED }
+
+data class ActiveMissionSession(
+    val missions: Map<String, String> = emptyMap(),
+    val outcomes: Map<String, MissionOutcome> = emptyMap(),
+    val detectorMap: Map<String, String> = emptyMap(),
+    val phase: MissionPhase = MissionPhase.ASSIGN,
+    val assignIdx: Int = 0,
+    val committed: Boolean = false,
+)
+
+object ScoreNormalization {
+    /**
+     * Converts raw cumulative scores to a fair 0–100 comparative scale
+     * so games with large raw numbers don't visually dwarf smaller tactical games.
+     */
+    fun normalize(players: List<Player>): Map<String, Int> {
+        val maxScore = players.maxOfOrNull { it.score } ?: 0
+        if (maxScore <= 0) return players.associate { it.id to 0 }
+        return players.associate { p ->
+            val scaled = ((p.score.coerceAtLeast(0).toFloat() / maxScore.toFloat()) * 100f)
+            p.id to kotlin.math.round(scaled).toInt().coerceIn(0, 100)
+        }
+    }
+}
+

@@ -54,6 +54,25 @@ import com.example.ui.theme.PatooghColors
 
 private enum class CourtPhase { TRIAL, VERDICT }
 
+data class CourtRoles(
+    val defendant: Player?,
+    val judge: Player?,
+    val lawyer: Player?,
+    val prosecutor: Player?,
+    val mergedJudgeProsecutor: Boolean,
+)
+
+fun assignCourtRoles(shuffled: List<Player>): CourtRoles {
+    val isThreePlayers = shuffled.size == 3
+    return CourtRoles(
+        defendant = shuffled.getOrNull(0),
+        judge = shuffled.getOrNull(1),
+        lawyer = shuffled.getOrNull(2),
+        prosecutor = if (isThreePlayers) shuffled.getOrNull(1) else shuffled.getOrNull(3),
+        mergedJudgeProsecutor = isThreePlayers,
+    )
+}
+
 @Composable
 fun PatoghCourtGame(
     players: List<Player>,
@@ -74,10 +93,11 @@ fun PatoghCourtGame(
     var roundSeed by remember { mutableIntStateOf(0) }
     var currentCase by remember(roundSeed) { mutableStateOf(NewGamesBank.courtCases.random()) }
     val roleOrder = remember(roundSeed, players) { players.shuffled() }
-    val defendant = roleOrder.getOrNull(0)
-    val judge = roleOrder.getOrNull(1)
-    val lawyer = roleOrder.getOrNull(2)
-    val prosecutor = roleOrder.getOrNull(3)
+    val roles = remember(roleOrder) { assignCourtRoles(roleOrder) }
+    val defendant = roles.defendant
+    val judge = roles.judge
+    val lawyer = roles.lawyer
+    val prosecutor = roles.prosecutor
 
     val revealedEvidence = remember(roundSeed) {
         mutableStateListOf<String>().apply { addAll(currentCase.sampleEvidence.take(1)) }
@@ -165,9 +185,13 @@ fun PatoghCourtGame(
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         Text("نقش‌های دادگاه:", style = MaterialTheme.typography.titleMedium, color = palette.secondaryLight)
-                        if (judge != null) Text("👨‍⚖️ قاضی: ${judge.avatar} ${judge.name}", color = palette.textPrimary)
+                        if (roles.mergedJudgeProsecutor && judge != null) {
+                            Text("👨‍⚖️🔎 قاضی و دادستان (ترکیبی ۳نفره): ${judge.avatar} ${judge.name}", color = palette.textPrimary)
+                        } else {
+                            if (judge != null) Text("👨‍⚖️ قاضی: ${judge.avatar} ${judge.name}", color = palette.textPrimary)
+                            if (prosecutor != null) Text("🔎 دادستان: ${prosecutor.avatar} ${prosecutor.name}", color = palette.textPrimary)
+                        }
                         if (lawyer != null) Text("🛡️ وکیل مدافع: ${lawyer.avatar} ${lawyer.name}", color = palette.textPrimary)
-                        if (prosecutor != null) Text("🔎 دادستان: ${prosecutor.avatar} ${prosecutor.name}", color = palette.textPrimary)
                         if (players.size > 4) {
                             Text("👥 هیئت منصفه: بقیه‌ی جمع!", color = palette.textSecondary)
                         }
@@ -246,10 +270,14 @@ fun PatoghCourtGame(
                         onClick = {
                             isGuilty = true
                             val deltas = mutableMapOf<String, Int>()
-                            if (prosecutor != null) deltas[prosecutor.id] = 4
-                            if (judge != null) deltas[judge.id] = 2
+                            if (roles.mergedJudgeProsecutor && judge != null) {
+                                deltas[judge.id] = 4
+                            } else {
+                                if (prosecutor != null) deltas[prosecutor.id] = 4
+                                if (judge != null) deltas[judge.id] = 2
+                            }
                             if (deltas.isNotEmpty()) onAddScores(deltas)
-                            onRecordMatch("دادگاه پاتوق", prosecutor?.name ?: "دادستانی", "رأی: گناهکار!")
+                            onRecordMatch("دادگاه پاتوق", prosecutor?.name ?: judge?.name ?: "دادستانی", "رأی: گناهکار!")
                             sound.playBuzz()
                             phase = CourtPhase.VERDICT
                         },

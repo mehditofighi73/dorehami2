@@ -140,4 +140,27 @@ class NewFeaturesLogicTest {
         assertNull(vm.uiState.value.activePartyPlan)
         assertEquals(0, vm.uiState.value.partyStageIndex)
     }
+
+    @Test
+    fun `rules screen navigates back to its origin screen`() {
+        val vm = PatooghViewModel(app).also {
+            it.sound.soundEnabled = false
+            it.sound.vibrationEnabled = false
+        }
+
+        vm.navigateTo(AppScreen.GamesList)
+        vm.navigateTo(AppScreen.Rules(GameId.TIME_BOMB))
+        vm.navigateBack()
+        assertEquals(AppScreen.GamesList, vm.uiState.value.screen)
+
+        vm.navigateTo(AppScreen.PartyPlanner)
+        vm.navigateTo(AppScreen.Rules(GameId.PATOGH_COURT))
+        vm.navigateBack()
+        assertEquals(AppScreen.PartyPlanner, vm.uiState.value.screen)
+
+        vm.navigateTo(AppScreen.Home)
+        vm.navigateTo(AppScreen.Rules(GameId.SHAHNAMEH_TONIGHT))
+        vm.navigateBack()
+        assertEquals(AppScreen.Home, vm.uiState.value.screen)
+    }
 }

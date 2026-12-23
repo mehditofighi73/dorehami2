@@ -42,6 +42,7 @@ import com.example.ui.games.EsmFamilGame
 import com.example.ui.games.GolYaPoochGame
 import com.example.ui.games.HafezFalGame
 import com.example.ui.games.HaftSangGame
+import com.example.ui.games.HaftSinCoopGame
 import com.example.ui.games.MosharehGame
 import com.example.ui.games.NaqqaliGame
 import com.example.ui.games.PantomimeGame
@@ -50,10 +51,12 @@ import com.example.ui.games.SecretMissionGame
 import com.example.ui.games.ShahDozdVazirGame
 import com.example.ui.games.ShahnamehTonightGame
 import com.example.ui.games.TaarofBattleGame
+import com.example.ui.games.TelephoneWhisperGame
 import com.example.ui.games.TimeBombGame
 import com.example.ui.games.TwentyQuestionsGame
 import com.example.ui.games.UninvitedGuestGame
 import com.example.ui.screens.CustomCardsScreen
+import com.example.ui.screens.GamesListScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.NightReportScreen
 import com.example.ui.screens.PartyPlannerScreen
@@ -125,6 +128,7 @@ private fun PatooghApp(vm: PatooghViewModel) {
                                 onToggleVibration = vm::toggleVibration,
                                 onAdvanceHost = vm::advanceHost,
                                 onQuickMatch = vm::startQuickMatch,
+                                onOpenGamesList = { vm.navigateTo(AppScreen.GamesList) },
                                 onOpenPartyPlanner = { vm.navigateTo(AppScreen.PartyPlanner) },
                                 onCycleHostPersona = vm::cycleHostPersona,
                                 hostBannerTitle = "${state.hostPersona.emoji} ${state.hostPersona.label} می‌گه: (لمس برای تغییر لحن)",
@@ -136,6 +140,17 @@ private fun PatooghApp(vm: PatooghViewModel) {
                                 onSelectGame = { game -> vm.navigateTo(AppScreen.Rules(game)) },
                             )
                         }
+
+                        is AppScreen.GamesList -> GamesListScreen(
+                            playerCount = state.players.size,
+                            themeMode = state.settings.themeMode,
+                            soundEnabled = state.settings.soundEnabled,
+                            onBack = vm::navigateBack,
+                            onToggleTheme = vm::toggleTheme,
+                            onToggleSound = vm::toggleSound,
+                            onQuickMatch = vm::startQuickMatch,
+                            onSelectGame = { game -> vm.navigateTo(AppScreen.Rules(game)) },
+                        )
 
                         is AppScreen.PartyPlanner -> PartyPlannerScreen(
                             players = state.players,
@@ -433,6 +448,9 @@ private fun PatooghApp(vm: PatooghViewModel) {
 
                             GameId.SECRET_MISSION -> SecretMissionGame(
                                 players = state.players,
+                                savedSession = state.activeMissionSession,
+                                onSaveSession = vm::saveMissionSession,
+                                onClearSession = vm::clearMissionSession,
                                 sound = vm.sound,
                                 themeMode = state.settings.themeMode,
                                 soundEnabled = state.settings.soundEnabled,
@@ -468,6 +486,30 @@ private fun PatooghApp(vm: PatooghViewModel) {
                                 onRecordMatch = vm::recordMatch,
                             )
 
+                            GameId.TELEPHONE_WHISPER -> TelephoneWhisperGame(
+                                players = state.players,
+                                sound = vm.sound,
+                                themeMode = state.settings.themeMode,
+                                soundEnabled = state.settings.soundEnabled,
+                                onBack = requestExitGame,
+                                onToggleTheme = vm::toggleTheme,
+                                onToggleSound = vm::toggleSound,
+                                onAddScores = vm::addScores,
+                                onRecordMatch = vm::recordMatch,
+                            )
+
+                            GameId.HAFT_SIN_COOP -> HaftSinCoopGame(
+                                players = state.players,
+                                sound = vm.sound,
+                                themeMode = state.settings.themeMode,
+                                soundEnabled = state.settings.soundEnabled,
+                                onBack = requestExitGame,
+                                onToggleTheme = vm::toggleTheme,
+                                onToggleSound = vm::toggleSound,
+                                onAddScores = vm::addScores,
+                                onRecordMatch = vm::recordMatch,
+                            )
+
                             GameId.HAFEZ_FAL -> HafezFalGame(
                                 players = state.players,
                                 drawHafez = vm::getRandomHafez,
@@ -494,8 +536,13 @@ private fun PatooghApp(vm: PatooghViewModel) {
                         containerColor = palette.surfaceElevated,
                         title = { Text("از بازی خارج می‌شوی؟", color = palette.primaryLight) },
                         text = {
+                            val activePlaying = state.screen as? AppScreen.Playing
                             Text(
-                                "وضعیت فعلی این دور بسته می‌شود. امتیازهایی که تا الان ثبت شده‌اند در جدول باقی می‌مانند.",
+                                text = if (activePlaying?.gameId == GameId.SECRET_MISSION) {
+                                    "خیالتان راحت! مأموریت‌های مخفی ذخیره می‌مانند و می‌توانید در پس‌زمینه‌ی بازی‌های دیگر ادامه بدهید و هر وقت خواستید برگردید."
+                                } else {
+                                    "وضعیت فعلی این دور بسته می‌شود. امتیازهایی که تا الان ثبت شده‌اند در جدول باقی می‌مانند."
+                                },
                                 color = palette.textPrimary,
                             )
                         },

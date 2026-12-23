@@ -69,6 +69,7 @@ import com.example.data.NarrationStyle
 import com.example.data.Player
 import com.example.data.ShahnamehBank
 import com.example.data.ShahnamehChapter
+import com.example.data.ShahnamehTone
 import com.example.ui.components.PatooghTopBar
 import com.example.ui.theme.AppThemeMode
 import com.example.ui.theme.PatooghColors
@@ -112,9 +113,10 @@ fun ShahnamehTonightGame(
 
     // Strictly in-memory session data (never persisted to SharedPreferences or cloud).
     var selectedChapter by remember { mutableStateOf(ShahnamehChapter.ALL) }
+    var selectedTone by remember { mutableStateOf(ShahnamehTone.ALL) }
     var selectedStyle by remember { mutableStateOf(NarrationStyle.PLAIN) }
-    val allPrompts = remember(extraPrompts, selectedChapter) {
-        (ShahnamehBank.promptsFor(selectedChapter) + extraPrompts).distinct()
+    val allPrompts = remember(extraPrompts, selectedChapter, selectedTone) {
+        (ShahnamehBank.promptsFor(selectedChapter, selectedTone) + extraPrompts).distinct()
     }
     val promptDeck = remember(allPrompts) { mutableStateListOf<String>().apply { addAll(allPrompts.shuffled()) } }
     val entries = remember { mutableStateListOf<MemoryEntry>() }
@@ -353,6 +355,47 @@ fun ShahnamehTonightGame(
                                             ) {
                                                 Text(
                                                     text = "${ch.emoji} ${ch.label}",
+                                                    style = MaterialTheme.typography.labelMedium.copy(
+                                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                                                    ),
+                                                    color = if (selected) palette.backgroundDeep else palette.textPrimary,
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                                Text(
+                                    text = "لحن سؤال‌ها:",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = palette.secondaryLight,
+                                )
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    ShahnamehBank.tones.forEach { t ->
+                                        val selected = selectedTone == t
+                                        Surface(
+                                            onClick = {
+                                                sound.playTick()
+                                                selectedTone = t
+                                            },
+                                            shape = RoundedCornerShape(50.dp),
+                                            color = if (selected) palette.secondary else palette.surfaceElevated,
+                                            border = BorderStroke(
+                                                1.dp,
+                                                if (selected) palette.secondaryLight else palette.borderAccent.copy(alpha = 0.35f),
+                                            ),
+                                            modifier = Modifier
+                                                .height(48.dp)
+                                                .testTag("shahnameh_tone_${t.name.lowercase()}"),
+                                        ) {
+                                            Box(
+                                                modifier = Modifier.padding(horizontal = 12.dp),
+                                                contentAlignment = Alignment.Center,
+                                            ) {
+                                                Text(
+                                                    text = "${t.emoji} ${t.label}",
                                                     style = MaterialTheme.typography.labelMedium.copy(
                                                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
                                                     ),

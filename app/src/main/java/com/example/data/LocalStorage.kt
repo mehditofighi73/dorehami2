@@ -17,6 +17,7 @@ private const val KEY_ACTIVE_GROUP_ID = "active_group_id"
 private const val KEY_CUSTOM_SHAHNAMEH = "custom_shahnameh_prompts_json"
 private const val KEY_ONBOARDING_SEEN = "has_seen_onboarding"
 private const val KEY_HOST_INDEX = "host_rotation_index"
+private const val KEY_ACTIVE_MISSIONS = "active_secret_missions_json"
 
 class LocalStorage(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -274,6 +275,76 @@ class LocalStorage(context: Context) {
 
     fun loadCustomCrazyCategories(): List<String> = parseStringList("custom_crazy_cats_json")
     fun saveCustomCrazyCategories(items: List<String>) = writeStringList("custom_crazy_cats_json", items.take(6))
+
+    fun loadActiveMissionSession(): ActiveMissionSession? {
+        val raw = prefs.getString(KEY_ACTIVE_MISSIONS, null) ?: return null
+        return try {
+            val obj = JSONObject(raw)
+            val missionsObj = obj.optJSONObject("missions") ?: return null
+            val missions = mutableMapOf<String, String>()
+            val missionKeys = missionsObj.keys()
+            while (missionKeys.hasNext()) {
+                val k = missionKeys.next()
+                val v = missionsObj.optString(k).trim()
+                if (k.isNotBlank() && v.isNotEmpty()) missions[k] = v
+            }
+            if (missions.isEmpty()) return null
+
+            val outcomes = mutableMapOf<String, MissionOutcome>()
+            obj.optJSONObject("outcomes")?.let { outObj ->
+                val keys = outObj.keys()
+                while (keys.hasNext()) {
+                    val k = keys.next()
+                    val v = runCatching { MissionOutcome.valueOf(outObj.optString(k)) }.getOrNull()
+                    if (v != null) outcomes[k] = v
+                }
+            }
+
+            val detectorMap = mutableMapOf<String, String>()
+            obj.optJSONObject("detectorMap")?.let { detObj ->
+                val keys = detObj.keys()
+                while (keys.hasNext()) {
+                    val k = keys.next()
+                    val v = detObj.optString(k).trim()
+                    if (v.isNotEmpty()) detectorMap[k] = v
+                }
+            }
+
+            val phase = runCatching { MissionPhase.valueOf(obj.optString("phase")) }
+                .getOrDefault(MissionPhase.ASSIGN)
+            ActiveMissionSession(
+                missions = missions,
+                outcomes = outcomes,
+                detectorMap = detectorMap,
+                phase = phase,
+                assignIdx = obj.optInt("assignIdx", 0).coerceAtLeast(0),
+                committed = obj.optBoolean("committed", false),
+            )
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    fun saveActiveMissionSession(session: ActiveMissionSession) {
+        val missionsObj = JSONObject()
+        session.missions.forEach { (k, v) -> missionsObj.put(k, v) }
+        val outcomesObj = JSONObject()
+        session.outcomes.forEach { (k, v) -> outcomesObj.put(k, v.name) }
+        val detectorObj = JSONObject()
+        session.detectorMap.forEach { (k, v) -> detectorObj.put(k, v) }
+        val root = JSONObject()
+            .put("missions", missionsObj)
+            .put("outcomes", outcomesObj)
+            .put("detectorMap", detectorObj)
+            .put("phase", session.phase.name)
+            .put("assignIdx", session.assignIdx)
+            .put("committed", session.committed)
+        prefs.edit().putString(KEY_ACTIVE_MISSIONS, root.toString()).apply()
+    }
+
+    fun clearActiveMissionSession() {
+        prefs.edit().remove(KEY_ACTIVE_MISSIONS).apply()
+    }
 
     private inline fun <T> parseArray(key: String, mapper: (JSONObject) -> T?): List<T> {
         val raw = prefs.getString(key, null) ?: return emptyList()

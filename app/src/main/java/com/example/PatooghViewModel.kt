@@ -45,6 +45,7 @@ import java.util.UUID
 
 sealed interface AppScreen {
     data object Home : AppScreen
+    data object GamesList : AppScreen
     data object Players : AppScreen
     data object CustomCards : AppScreen
     data object PartyPlanner : AppScreen
@@ -81,6 +82,7 @@ data class PatooghUiState(
     val activePartyPlan: PartyNightPlan? = null,
     val partyStageIndex: Int = 0,
     val forbiddenWords: List<String> = NewGamesBank.forbiddenWordSets.first(),
+    val activeMissionSession: com.example.data.ActiveMissionSession? = null,
 )
 
 private const val MAX_SAVED_GROUPS = 20
@@ -142,6 +144,7 @@ class PatooghViewModel(application: Application) : AndroidViewModel(application)
             customPack = buildCustomPack(),
             showOnboarding = !storage.hasSeenOnboarding(),
             hostIndex = storage.loadHostIndex(),
+            activeMissionSession = storage.loadActiveMissionSession(),
         )
     )
     val uiState: StateFlow<PatooghUiState> = _uiState.asStateFlow()
@@ -152,9 +155,14 @@ class PatooghViewModel(application: Application) : AndroidViewModel(application)
         sound.vibrationEnabled = s.vibrationEnabled
     }
 
+    private var lastRulesOrigin: AppScreen = AppScreen.Home
+
     fun navigateTo(screen: AppScreen) {
         sound.playTombak()
         val state = _uiState.value
+        if (screen is AppScreen.Rules && state.screen !is AppScreen.Playing && state.screen !is AppScreen.Rules) {
+            lastRulesOrigin = state.screen
+        }
         val line = when (screen) {
             is AppScreen.Home -> NaqqalComments.pickSmartComment(state.players, state.matchHistory.size, state.hostPersona)
             is AppScreen.PenaltyWheel -> NaqqalComments.pickPenaltyLine()
@@ -212,11 +220,22 @@ class PatooghViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    fun saveMissionSession(session: com.example.data.ActiveMissionSession) {
+        storage.saveActiveMissionSession(session)
+        _uiState.update { it.copy(activeMissionSession = session) }
+    }
+
+    fun clearMissionSession() {
+        storage.clearActiveMissionSession()
+        _uiState.update { it.copy(activeMissionSession = null) }
+    }
+
     fun navigateBack() {
         val current = _uiState.value.screen
         when (current) {
             is AppScreen.Home -> Unit
             is AppScreen.Playing -> navigateTo(AppScreen.Rules(current.gameId))
+            is AppScreen.Rules -> navigateTo(lastRulesOrigin)
             else -> navigateTo(AppScreen.Home)
         }
     }

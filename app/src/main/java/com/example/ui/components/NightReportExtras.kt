@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.core.toFa
 import com.example.data.Player
+import com.example.data.ScoreNormalization
 import com.example.ui.theme.PatooghColors
 
 data class NightlyChallenge(
@@ -56,7 +57,9 @@ fun ScoreDistributionChart(
 ) {
     val palette = PatooghColors.current
     val ranked = remember(players) { players.sortedByDescending { it.score } }
+    val normalized = remember(ranked) { ScoreNormalization.normalize(ranked) }
     val maxScore = remember(ranked) { ranked.maxOfOrNull { it.score }?.coerceAtLeast(1) ?: 1 }
+    var showNormalized by remember { mutableStateOf(false) }
     if (ranked.isEmpty() || ranked.all { it.score <= 0 }) return
 
     Surface(
@@ -71,13 +74,47 @@ fun ScoreDistributionChart(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text(
-                text = "نمودار امتیازهای امشب",
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                color = palette.primaryLight,
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "نمودار امتیازهای امشب",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    color = palette.primaryLight,
+                )
+                Surface(
+                    onClick = { showNormalized = !showNormalized },
+                    shape = RoundedCornerShape(50.dp),
+                    color = if (showNormalized) palette.secondary.copy(alpha = 0.25f) else palette.surfaceElevated,
+                    border = BorderStroke(
+                        1.dp,
+                        if (showNormalized) palette.secondaryLight else palette.borderAccent.copy(alpha = 0.4f),
+                    ),
+                    modifier = Modifier
+                        .height(48.dp)
+                        .testTag("score_chart_normalize_toggle"),
+                ) {
+                    Box(
+                        modifier = Modifier.padding(horizontal = 12.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = if (showNormalized) "مقیاس ۱۰۰ ✓" else "امتیاز خام",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (showNormalized) palette.secondaryLight else palette.textSecondary,
+                        )
+                    }
+                }
+            }
             ranked.forEachIndexed { idx, p ->
-                val targetFraction = (p.score.toFloat() / maxScore.toFloat()).coerceIn(0f, 1f)
+                val displayedScore = if (showNormalized) (normalized[p.id] ?: 0) else p.score
+                val targetFraction = if (showNormalized) {
+                    (displayedScore.toFloat() / 100f).coerceIn(0f, 1f)
+                } else {
+                    (p.score.toFloat() / maxScore.toFloat()).coerceIn(0f, 1f)
+                }
                 val animatedFraction by animateFloatAsState(
                     targetValue = targetFraction,
                     animationSpec = tween(durationMillis = 550, easing = FastOutSlowInEasing),
@@ -118,10 +155,10 @@ fun ScoreDistributionChart(
                         )
                     }
                     Text(
-                        text = p.score.toFa(),
+                        text = if (showNormalized) "${displayedScore.toFa()}%" else displayedScore.toFa(),
                         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                         color = barColor,
-                        modifier = Modifier.width(34.dp),
+                        modifier = Modifier.width(42.dp),
                     )
                 }
             }

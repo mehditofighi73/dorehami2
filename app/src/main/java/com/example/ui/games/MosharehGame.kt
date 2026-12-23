@@ -94,6 +94,8 @@ fun MosharehGame(
     var isRunning by rememberSaveable { mutableStateOf(false) }
     var showObjectionDialog by rememberSaveable { mutableStateOf(false) }
     var winnerTeam by rememberSaveable { mutableStateOf<Int?>(null) }
+    var allowPenultimateForHard by rememberSaveable { mutableStateOf(true) }
+    val hardLetters = remember { setOf("ژ", "ذ", "ض", "ظ", "غ", "ث", "ص", "ط", "چ", "پ", "گ") }
 
     fun finishMatch(winningTeam: Int) {
         winnerTeam = winningTeam
@@ -212,6 +214,28 @@ fun MosharehGame(
                             color = palette.secondaryLight,
                             textAlign = TextAlign.Center,
                         )
+                        Surface(
+                            onClick = {
+                                sound.playTick()
+                                allowPenultimateForHard = !allowPenultimateForHard
+                            },
+                            shape = RoundedCornerShape(14.dp),
+                            color = if (allowPenultimateForHard) palette.secondary.copy(alpha = 0.2f) else palette.surface,
+                            border = BorderStroke(1.dp, if (allowPenultimateForHard) palette.secondaryLight else palette.borderAccent.copy(alpha = 0.35f)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .testTag("moshareh_hard_letter_toggle"),
+                        ) {
+                            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 12.dp)) {
+                                Text(
+                                    text = if (allowPenultimateForHard) "قانون حرف‌های سخت فعال: حرف آخر یا یکی قبل‌تر ✓" else "قانون حرف‌های سخت خاموش (فقط حرف آخر)",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = if (allowPenultimateForHard) palette.secondaryLight else palette.textSecondary,
+                                    textAlign = TextAlign.Center,
+                                )
+                            }
+                        }
                     }
                 }
                 Button(
@@ -354,6 +378,14 @@ fun MosharehGame(
                                     contentDescription = if (isRunning) "مکث تایمر" else "ادامه تایمر",
                                 )
                             }
+                        }
+                        if (allowPenultimateForHard && currentLetter in hardLetters) {
+                            Text(
+                                text = "💡 «$currentLetter» حرف سختیه! می‌تونید با حرف یکی قبل‌ترش هم بیت بگید.",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = palette.primaryLight,
+                                textAlign = TextAlign.Center,
+                            )
                         }
                         if (team1Verses == 0 && team2Verses == 0) {
                             Text(
