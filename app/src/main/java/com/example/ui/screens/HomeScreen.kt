@@ -90,6 +90,7 @@ fun HomeScreen(
     sound: SoundEngine,
     onToggleTheme: () -> Unit,
     onToggleSound: () -> Unit,
+    onOpenAbout: () -> Unit = {},
     onToggleVibration: () -> Unit,
     onToggleAiFeatures: () -> Unit = {},
     onToggleStarScoring: () -> Unit = {},
@@ -147,6 +148,7 @@ fun HomeScreen(
             onBack = null,
             onToggleTheme = onToggleTheme,
             onToggleSound = onToggleSound,
+            onAbout = onOpenAbout,
         )
 
         LazyColumn(
