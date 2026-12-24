@@ -57,6 +57,7 @@ import com.example.ui.games.TimeBombGame
 import com.example.ui.games.TwentyQuestionsGame
 import com.example.ui.games.UninvitedGuestGame
 import com.example.ui.screens.CustomCardsScreen
+import com.example.ui.screens.AboutGameDialog
 import com.example.ui.screens.GamesListScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.NightReportScreen
@@ -88,6 +89,7 @@ class MainActivity : ComponentActivity() {
 private fun PatooghApp(vm: PatooghViewModel) {
     val state by vm.uiState.collectAsStateWithLifecycle()
     var showExitGameDialog by remember { mutableStateOf(false) }
+    var showAboutDialog by remember { mutableStateOf(false) }
     val requestExitGame: () -> Unit = { showExitGameDialog = true }
 
     // Keep screen awake ONLY while inside an active game to conserve battery on menus.
@@ -130,6 +132,7 @@ private fun PatooghApp(vm: PatooghViewModel) {
                                 sound = vm.sound,
                                 onToggleTheme = vm::toggleTheme,
                                 onToggleSound = vm::toggleSound,
+                                onOpenAbout = { showAboutDialog = true },
                                 onToggleVibration = vm::toggleVibration,
                                 onToggleAiFeatures = vm::toggleAiFeatures,
                                 onToggleStarScoring = vm::toggleStarScoring,
@@ -598,6 +601,10 @@ private fun PatooghApp(vm: PatooghViewModel) {
 
                 if (state.showOnboarding) {
                     FirstRunOnboardingDialog(onFinish = vm::dismissOnboarding)
+                }
+
+                if (showAboutDialog) {
+                    AboutGameDialog(onDismiss = { showAboutDialog = false })
                 }
             }
         }
