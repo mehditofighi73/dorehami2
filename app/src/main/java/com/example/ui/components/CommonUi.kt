@@ -78,6 +78,7 @@ fun PatooghTopBar(
     onToggleTheme: () -> Unit,
     onToggleSound: () -> Unit,
     modifier: Modifier = Modifier,
+    onAbout: (() -> Unit)? = null,
 ) {
     val palette = PatooghColors.current
     Row(
@@ -109,6 +110,15 @@ fun PatooghTopBar(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
+
+        if (onAbout != null) {
+            IconButton(
+                onClick = onAbout,
+                modifier = Modifier.testTag("about_button"),
+            ) {
+                Text("ⓘ", fontSize = 21.sp, color = palette.primary)
+            }
+        }
 
         IconButton(
             onClick = onToggleSound,
