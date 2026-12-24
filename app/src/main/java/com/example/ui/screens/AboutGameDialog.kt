@@ -2,9 +2,9 @@ package com.example.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -39,11 +39,11 @@ fun AboutGameDialog(onDismiss: () -> Unit) {
     var updateStatus by remember { mutableStateOf("برای دریافت آخرین نسخه، دکمهٔ زیر را بزن.") }
 
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (!isUpdating) onDismiss() },
         title = { Text("دربارهٔ پاتوق ۲") },
         text = {
             Column(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text(
@@ -85,7 +85,7 @@ fun AboutGameDialog(onDismiss: () -> Unit) {
                             try {
                                 val latest = AppUpdateManager.fetchLatestAndroidAsset()
                                 if (ReleaseMetadata.compareVersions(BuildConfig.VERSION_NAME, latest.version) >= 0) {
-                                    updateStatus = "پاتوق ۲ به‌روز است؛ نسخهٔ ${latest.version} آخرین نسخهٔ نصب‌شده است."
+                                    updateStatus = "نسخهٔ نصب‌شده از آخرین انتشار پایدار قدیمی‌تر نیست (${latest.version})."
                                     return@launch
                                 }
 
@@ -151,7 +151,7 @@ fun AboutGameDialog(onDismiss: () -> Unit) {
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("بستن") }
+            TextButton(onClick = onDismiss, enabled = !isUpdating) { Text("بستن") }
         },
     )
 }
