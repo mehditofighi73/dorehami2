@@ -1,19 +1,18 @@
-<?xml version="1.0" encoding="utf-8"?><!--
-   Sample data extraction rules file; uncomment and customize as necessary.
-   See https://developer.android.com/about/versions/12/backup-restore#xml-changes
-   for details.
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Backup policy for API 31+ (android:dataExtractionRules).
+  Below API 31, backup_rules.xml applies instead.
+
+  patoogh_local_storage.xml holds saved groups, scores, match history,
+  custom cards and the active secret-mission session. That data is
+  party-private, so it is excluded from cloud backup, but it is included
+  in direct device-to-device transfer so a new phone keeps the groups.
 -->
 <data-extraction-rules>
     <cloud-backup>
-        <!-- TODO: Use <include> and <exclude> to control what is backed up.
-        <include .../>
-        <exclude .../>
-        -->
+        <exclude domain="sharedpref" path="patoogh_local_storage.xml" />
     </cloud-backup>
-    <!--
     <device-transfer>
-        <include .../>
-        <exclude .../>
+        <include domain="sharedpref" path="patoogh_local_storage.xml" />
     </device-transfer>
-    -->
 </data-extraction-rules>

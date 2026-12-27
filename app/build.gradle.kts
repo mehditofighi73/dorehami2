@@ -138,7 +138,10 @@ dependencies {
   // implementation(libs.androidx.credentials.play.services)
   // implementation(libs.googleid)
   implementation(libs.firebase.appcheck.recaptcha)
-  implementation(libs.firebase.appcheck.debug)
+  // Debug App Check provider must never ship in the release artifact.
+  // Its only call site lives in src/debug (see AppCheckDebug.kt); src/release
+  // provides a no-op with the same signature.
+  debugImplementation(libs.firebase.appcheck.debug)
   implementation(libs.kotlinx.coroutines.android)
   implementation(libs.kotlinx.coroutines.core)
   implementation(libs.zxing.core)
