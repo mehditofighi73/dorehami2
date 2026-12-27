@@ -52,7 +52,12 @@ android {
   buildTypes {
     release {
       isCrunchPngs = false
-      isMinifyEnabled = false
+      // R8 code shrinking/obfuscation + resource shrinking for release.
+      // Runtime behaviour of the minified APK still needs a device test
+      // (launch, a game, QR import/export, Gemini/App Check, updater)
+      // before any release is cut from a minified build.
+      isMinifyEnabled = true
+      isShrinkResources = true
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
       // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
       // AI Studio.
