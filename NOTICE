@@ -1,0 +1,19 @@
+Patogh 2 (پاتوق ۲)
+Copyright 2026 Mehdi Tofighi Naeim (مهدی توفیقی نعیم)
+
+The source code of Patogh 2 is licensed under the Apache License,
+Version 2.0. See the LICENSE file for the full text.
+
+Third-party content notice
+--------------------------
+
+The Shahnameh poem-quiz texts and the selected Golestan stories included
+in this app are derived from the Ganjoor dataset
+(https://github.com/ganjoor/ganjoor-data), which is published under the
+Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International
+License (CC BY-NC-SA 4.0).
+
+That content is NOT covered by the Apache License 2.0 grant above.
+Any use or redistribution of the Ganjoor-derived content must comply
+with CC BY-NC-SA 4.0, including attribution to Ganjoor, the
+non-commercial restriction, and share-alike for derivative works.
