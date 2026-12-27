@@ -27,7 +27,7 @@ class LocalStorage(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     fun loadPlayers(): List<Player> {
-        val raw = prefs.getString(KEY_PLAYERS, null) ?: return defaultPlayers()
+        val raw = safeString(KEY_PLAYERS) ?: return defaultPlayers()
         return try {
             val arr = JSONArray(raw)
             val list = (0 until arr.length()).mapNotNull { i ->
@@ -60,17 +60,17 @@ class LocalStorage(context: Context) {
     }
 
     fun loadSettings(): AppSettings {
-        val themeStr = prefs.getString(KEY_THEME, AppThemeMode.GHAHVEKHANEH.name)
+        val themeStr = safeString(KEY_THEME) ?: AppThemeMode.GHAHVEKHANEH.name
         val theme = runCatching { AppThemeMode.valueOf(themeStr ?: "") }
             .getOrDefault(AppThemeMode.GHAHVEKHANEH)
         return AppSettings(
             themeMode = theme,
-            soundEnabled = prefs.getBoolean(KEY_SOUND, true),
-            vibrationEnabled = prefs.getBoolean(KEY_VIBRATION, true),
-            aiFeaturesEnabled = prefs.getBoolean(KEY_AI_ENABLED, false),
-            starScoringEnabled = prefs.getBoolean(KEY_STAR_SCORING, true),
-            tonightStake = prefs.getString(KEY_TONIGHT_STAKE, "") ?: "",
-            goldenRoundEnabled = prefs.getBoolean(KEY_GOLDEN_ROUND, false),
+            soundEnabled = safeBoolean(KEY_SOUND, true),
+            vibrationEnabled = safeBoolean(KEY_VIBRATION, true),
+            aiFeaturesEnabled = safeBoolean(KEY_AI_ENABLED, false),
+            starScoringEnabled = safeBoolean(KEY_STAR_SCORING, true),
+            tonightStake = safeString(KEY_TONIGHT_STAKE) ?: "",
+            goldenRoundEnabled = safeBoolean(KEY_GOLDEN_ROUND, false),
         )
     }
 
@@ -86,18 +86,18 @@ class LocalStorage(context: Context) {
             .apply()
     }
 
-    fun hasSeenOnboarding(): Boolean = prefs.getBoolean(KEY_ONBOARDING_SEEN, false)
+    fun hasSeenOnboarding(): Boolean = safeBoolean(KEY_ONBOARDING_SEEN, false)
     fun markOnboardingSeen() {
         prefs.edit().putBoolean(KEY_ONBOARDING_SEEN, true).apply()
     }
 
-    fun loadHostIndex(): Int = prefs.getInt(KEY_HOST_INDEX, 0).coerceAtLeast(0)
+    fun loadHostIndex(): Int = safeInt(KEY_HOST_INDEX, 0).coerceAtLeast(0)
     fun saveHostIndex(index: Int) {
         prefs.edit().putInt(KEY_HOST_INDEX, index.coerceAtLeast(0)).apply()
     }
 
     fun loadMatchHistory(): List<MatchRecord> {
-        val raw = prefs.getString(KEY_HISTORY, null) ?: return emptyList()
+        val raw = safeString(KEY_HISTORY) ?: return emptyList()
         return try {
             val arr = JSONArray(raw)
             (0 until arr.length()).mapNotNull { i ->
@@ -134,7 +134,7 @@ class LocalStorage(context: Context) {
     }
 
     fun loadSavedGroups(): List<SavedGroup> {
-        val raw = prefs.getString(KEY_GROUPS, null)
+        val raw = safeString(KEY_GROUPS)
         if (!raw.isNullOrBlank()) {
             try {
                 val arr = JSONArray(raw)
@@ -220,7 +220,7 @@ class LocalStorage(context: Context) {
         prefs.edit().putString(KEY_GROUPS, arr.toString()).apply()
     }
 
-    fun loadActiveGroupId(): String? = prefs.getString(KEY_ACTIVE_GROUP_ID, null)
+    fun loadActiveGroupId(): String? = safeString(KEY_ACTIVE_GROUP_ID)
     fun saveActiveGroupId(id: String) {
         prefs.edit().putString(KEY_ACTIVE_GROUP_ID, id).apply()
     }
@@ -289,7 +289,7 @@ class LocalStorage(context: Context) {
     fun saveCustomCrazyCategories(items: List<String>) = writeStringList("custom_crazy_cats_json", items.take(6))
 
     fun loadActiveMissionSession(): ActiveMissionSession? {
-        val raw = prefs.getString(KEY_ACTIVE_MISSIONS, null) ?: return null
+        val raw = safeString(KEY_ACTIVE_MISSIONS) ?: return null
         return try {
             val obj = JSONObject(raw)
             val missionsObj = obj.optJSONObject("missions") ?: return null
@@ -359,7 +359,7 @@ class LocalStorage(context: Context) {
     }
 
     private inline fun <T> parseArray(key: String, mapper: (JSONObject) -> T?): List<T> {
-        val raw = prefs.getString(key, null) ?: return emptyList()
+        val raw = safeString(key) ?: return emptyList()
         return try {
             val arr = JSONArray(raw)
             (0 until arr.length()).mapNotNull { i -> mapper(arr.getJSONObject(i)) }
@@ -375,7 +375,7 @@ class LocalStorage(context: Context) {
     }
 
     private fun parseStringList(key: String): List<String> {
-        val raw = prefs.getString(key, null) ?: return emptyList()
+        val raw = safeString(key) ?: return emptyList()
         return try {
             val arr = JSONArray(raw)
             (0 until arr.length()).map { arr.optString(it).trim() }.filter { it.isNotEmpty() }
@@ -387,6 +387,20 @@ class LocalStorage(context: Context) {
     private fun writeStringList(key: String, items: List<String>) {
         prefs.edit().putString(key, JSONArray(items).toString()).apply()
     }
+
+
+    // SharedPreferences getters throw ClassCastException when a stored value
+    // has the wrong type (corrupted or hand-edited prefs, a future schema
+    // change, a restored backup). Treat that like a missing value instead
+    // of crashing on startup.
+    private fun safeString(key: String): String? =
+        try { prefs.getString(key, null) } catch (_: ClassCastException) { null }
+
+    private fun safeBoolean(key: String, default: Boolean): Boolean =
+        try { prefs.getBoolean(key, default) } catch (_: ClassCastException) { default }
+
+    private fun safeInt(key: String, default: Int): Int =
+        try { prefs.getInt(key, default) } catch (_: ClassCastException) { default }
 
     private fun defaultPlayers(): List<Player> = listOf(
         Player(id = UUID.randomUUID().toString(), name = "سارا", avatar = "🌹", score = 0),

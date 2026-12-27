@@ -1,13 +1,15 @@
-<?xml version="1.0" encoding="utf-8"?><!--
-   Sample backup rules file; uncomment and customize as necessary.
-   See https://developer.android.com/guide/topics/data/autobackup
-   for details.
-   Note: This file is ignored for devices older than API 31
-   See https://developer.android.com/about/versions/12/backup-restore
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Backup policy for devices below API 31 (android:fullBackupContent).
+  On API 31+ this file is ignored and data_extraction_rules.xml applies.
+
+  patoogh_local_storage.xml holds saved groups, scores, match history,
+  custom cards and the active secret-mission session. That data is
+  party-private, so it is excluded from cloud backup. Below API 31 the
+  same rules also govern device-to-device transfer, so the file is not
+  transferred there either; on API 31+ device transfer is allowed
+  (see data_extraction_rules.xml).
 -->
 <full-backup-content>
-    <!--
-   <include domain="sharedpref" path="."/>
-   <exclude domain="sharedpref" path="device.xml"/>
--->
+    <exclude domain="sharedpref" path="patoogh_local_storage.xml" />
 </full-backup-content>
