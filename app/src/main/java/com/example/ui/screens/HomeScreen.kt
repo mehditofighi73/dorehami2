@@ -112,6 +112,10 @@ fun HomeScreen(
     onOpenNightReport: () -> Unit,
     onOpenHallOfFame: () -> Unit = {},
     onSelectGame: (GameId) -> Unit,
+    resumableGameTitle: String? = null,
+    resumableGameEmoji: String = "▶️",
+    onResumeSession: () -> Unit = {},
+    onDiscardSession: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val palette = PatooghColors.current
@@ -245,6 +249,50 @@ fun HomeScreen(
                 }
             }
 
+            // Resume an in-progress round saved before the app was closed.
+            if (resumableGameTitle != null) {
+                item {
+                    Surface(
+                        onClick = onResumeSession,
+                        shape = RoundedCornerShape(24.dp),
+                        color = palette.surfaceElevated,
+                        border = BorderStroke(2.dp, palette.primary),
+                        shadowElevation = 6.dp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("home_resume_session_button"),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 18.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Text(resumableGameEmoji, fontSize = 30.sp)
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "ادامهٔ دور قبلی: $resumableGameTitle",
+                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = palette.primaryLight,
+                                )
+                                Text(
+                                    text = "دور نیمه‌کاره روی همین گوشی ذخیره شده؛ از همان‌جا ادامه بدهید.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = palette.textSecondary,
+                                )
+                            }
+                            TextButton(
+                                onClick = onDiscardSession,
+                                modifier = Modifier.testTag("home_discard_session_button"),
+                            ) {
+                                Text("حذف دور", color = palette.dangerLight)
+                            }
+                        }
+                    }
+                }
+            }
+
             // Primary Hero Card: «امشب رو بسپر به پاتوق!»
             item {
                 Surface(
@@ -294,7 +342,7 @@ fun HomeScreen(
                                 color = palette.secondaryLight,
                             )
                             Text(
-                                text = "چیدمان هوشمند بازی‌ها بر اساس جمع، حال‌وهوا و زمان",
+                                text = "میرزا بازی‌ها رو بر اساس جمع و وقتتون می‌چینه",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = palette.textSecondary,
                             )
@@ -339,18 +387,18 @@ fun HomeScreen(
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.SportsEsports,
-                                    contentDescription = "لیست بازی‌ها",
+                                    contentDescription = "همهٔ بازی‌ها",
                                     tint = palette.primaryLight,
                                 )
                             }
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "لیست بازی‌ها",
+                                    text = "همهٔ بازی‌ها",
                                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                                     color = palette.primaryLight,
                                 )
                                 Text(
-                                    text = "${totalGames.toFa()} بازی و ضمیمه",
+                                    text = "${totalGames.toFa()} بازی برای هر سلیقه‌ای",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = palette.textSecondary,
                                 )
@@ -379,12 +427,12 @@ fun HomeScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Bolt,
-                                contentDescription = "شروع سریع",
+                                contentDescription = "یه بازی فوری",
                                 tint = palette.backgroundDeep,
                                 modifier = Modifier.size(22.dp),
                             )
                             Text(
-                                text = "شروع سریع",
+                                text = "یه بازی فوری بزن!",
                                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                                 color = palette.backgroundDeep,
                             )
@@ -411,7 +459,7 @@ fun HomeScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = "پیشنهاد امشب",
+                            text = "پیشنهاد میرزا برای امشب",
                             style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                             color = palette.primaryLight,
                         )
@@ -476,7 +524,7 @@ fun HomeScreen(
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        text = "ابزارهای دورهمی",
+                        text = "بساط دورهمی",
                         style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                         color = palette.primaryLight,
                     )
@@ -500,7 +548,7 @@ fun HomeScreen(
                         ToolShortcutCard(
                             icon = Icons.Rounded.EmojiEvents,
                             title = "کارنامه‌ی امشب",
-                            subtitle = "نمودار و اشتراک تصویر",
+                            subtitle = "کارنامه رو قاب بگیر و بفرست گروه",
                             accent = palette.primaryLight,
                             onClick = onOpenNightReport,
                             testTag = "home_night_report_button",
@@ -540,7 +588,7 @@ fun HomeScreen(
                             subtitle = if (customCardCount > 0) {
                                 "${customCardCount.toFa()} کارت شخصی"
                             } else {
-                                "ساخت کارت آفلاین"
+                                "کارت‌های خودتون رو بسازید"
                             },
                             accent = palette.success,
                             onClick = onOpenCustomCards,
@@ -707,7 +755,7 @@ fun HomeScreen(
                     ) {
                         Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 10.dp)) {
                             Text(
-                                text = if (aiFeaturesEnabled) "✨ دکمه‌های AI روشن" else "📴 حالت تمام‌آفلاین",
+                                text = if (aiFeaturesEnabled) "✨ دستیار هوشمند روشنه" else "📴 حالت تمام‌آفلاین؛ بی‌نیاز از اینترنت",
                                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                                 color = if (aiFeaturesEnabled) palette.secondaryLight else palette.textSecondary,
                                 maxLines = 1,
@@ -739,9 +787,9 @@ fun HomeScreen(
                     Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 12.dp)) {
                         Text(
                             text = if (goldenRoundEnabled) {
-                                "✨ دور طلایی فعال است: بازی بعدی ×۲ امتیاز! (یک‌باره)"
+                                "✨ دور طلایی روشنه: امتیاز بازی بعدی دوبرابر می‌شه! (فقط یک بار)"
                             } else {
-                                "✨ فعال‌کردن دور طلایی (بازی بعدی ×۲ امتیاز برای جبران)"
+                                "✨ دور طلایی رو روشن کن (امتیاز بازی بعدی دوبرابر، برای جبران)"
                             },
                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                             color = if (goldenRoundEnabled) palette.primaryLight else palette.textSecondary,
@@ -854,7 +902,7 @@ fun HomeScreen(
                         containerColor = palette.primary,
                         contentColor = palette.backgroundDeep,
                     ),
-                ) { Text("دوباره بچرخون") }
+                ) { Text("دوباره قرعه بکش") }
             },
             dismissButton = {
                 TextButton(
@@ -911,7 +959,7 @@ fun HomeScreen(
                     OutlinedTextField(
                         value = customStakeInput,
                         onValueChange = { customStakeInput = it.take(50) },
-                        label = { Text("شرط دلخواه") },
+                        label = { Text("شرط خودتون رو بنویسین") },
                         singleLine = true,
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = palette.primary,

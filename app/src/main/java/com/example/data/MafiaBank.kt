@@ -116,6 +116,24 @@ enum class MafiaScenario(
         discussSeconds = 150,
         gentleDefault = false,
     ),
+    YALDA_NIGHT(
+        title = "شب یلدای فامیلی",
+        subtitle = "۵ تا ۱۰ نفر • دور کرسی، لحن ملایم و صمیمی",
+        emoji = "🍉",
+        minPlayers = 5,
+        maxPlayers = 10,
+        discussSeconds = 100,
+        gentleDefault = true,
+    ),
+    MAHALLEH_CLASSIC(
+        title = "مافیای محله‌ی قدیمی",
+        subtitle = "۶ تا ۱۲ نفر • پدرخوانده + دکتر + کارآگاه، مثل شب‌نشینی‌های قدیم",
+        emoji = "🏘️",
+        minPlayers = 6,
+        maxPlayers = 12,
+        discussSeconds = 120,
+        gentleDefault = false,
+    ),
 }
 
 enum class MafiaWinner { ONGOING, CITIZEN_WIN, MAFIA_WIN }
@@ -172,7 +190,7 @@ object MafiaLogic {
                 else -> 4
             }
 
-            if (scenario == MafiaScenario.CLASSIC && mafiaCount >= 2) {
+            if ((scenario == MafiaScenario.CLASSIC || scenario == MafiaScenario.MAHALLEH_CLASSIC) && mafiaCount >= 2) {
                 roles.add(MafiaRole.GODFATHER)
                 repeat(mafiaCount - 1) { roles.add(MafiaRole.MAFIA) }
             } else {

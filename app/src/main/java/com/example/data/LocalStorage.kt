@@ -18,13 +18,104 @@ private const val KEY_CUSTOM_SHAHNAMEH = "custom_shahnameh_prompts_json"
 private const val KEY_ONBOARDING_SEEN = "has_seen_onboarding"
 private const val KEY_HOST_INDEX = "host_rotation_index"
 private const val KEY_ACTIVE_MISSIONS = "active_secret_missions_json"
+private const val KEY_RESUMABLE_SESSION = "resumable_session_json"
 private const val KEY_AI_ENABLED = "ai_features_enabled"
 private const val KEY_STAR_SCORING = "star_scoring_enabled"
 private const val KEY_TONIGHT_STAKE = "tonight_stake"
 private const val KEY_GOLDEN_ROUND = "golden_round_enabled"
+private const val KEY_SCHEMA_VERSION = "storage_schema_version"
+private const val KEY_DECK_SEEN_PREFIX = "deck_seen_"
+private const val MAX_DECK_SEEN_KEYS = 10_000
 
-class LocalStorage(context: Context) {
+class LocalStorage(context: Context) : DeckStateStore {
     private val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    init {
+        ensureSchemaVersion()
+    }
+
+    /**
+     * The stored schema version, or [CURRENT_SCHEMA_VERSION] when the
+     * marker is missing or unreadable. A marker from a newer app version
+     * is reported (and left) as-is.
+     */
+    fun schemaVersion(): Int =
+        (prefs.all[KEY_SCHEMA_VERSION] as? Int) ?: CURRENT_SCHEMA_VERSION
+
+    private fun ensureSchemaVersion() {
+        when (val raw = prefs.all[KEY_SCHEMA_VERSION]) {
+            null -> {
+                // Fresh install (no keys at all) starts at the current
+                // version; data written before versioning existed is
+                // legacy version 0 and goes through the migration hook.
+                val from = if (prefs.all.isEmpty()) CURRENT_SCHEMA_VERSION else 0
+                migrateSchema(from, CURRENT_SCHEMA_VERSION)
+                writeSchemaVersion(CURRENT_SCHEMA_VERSION)
+            }
+            is Int -> if (raw < CURRENT_SCHEMA_VERSION) {
+                migrateSchema(raw, CURRENT_SCHEMA_VERSION)
+                writeSchemaVersion(CURRENT_SCHEMA_VERSION)
+            }
+            // Corrupt marker (wrong type): fail safe — keep all user data,
+            // run the migration hook from legacy, and reset the marker
+            // instead of crashing on startup.
+            else -> {
+                migrateSchema(0, CURRENT_SCHEMA_VERSION)
+                writeSchemaVersion(CURRENT_SCHEMA_VERSION)
+            }
+        }
+    }
+
+    private fun writeSchemaVersion(version: Int) {
+        prefs.edit().putInt(KEY_SCHEMA_VERSION, version).apply()
+    }
+
+    /**
+     * Migration hook: apply one step per version so future schema changes
+     * have a single, tested place to transform stored data.
+     * v0 -> v1 is additive only (schema marker + deck seen-state keys);
+     * existing groups, players, history, custom cards and settings are
+     * already read defensively and need no transformation.
+     */
+    private fun migrateSchema(fromVersion: Int, toVersion: Int) {
+        var version = fromVersion.coerceAtLeast(0)
+        while (version < toVersion) {
+            when (version) {
+                0 -> Unit // additive keys only, nothing to transform
+                else -> Unit
+            }
+            version++
+        }
+    }
+
+    override fun loadSeenDeckKeys(deckId: String): List<String> {
+        if (!isValidDeckId(deckId)) return emptyList()
+        val raw = safeString(KEY_DECK_SEEN_PREFIX + deckId) ?: return emptyList()
+        return try {
+            val arr = JSONArray(raw)
+            (0 until minOf(arr.length(), MAX_DECK_SEEN_KEYS))
+                .map { arr.optString(it).trim() }
+                .filter { it.isNotEmpty() && it.length <= 64 }
+                .distinct()
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    override fun saveSeenDeckKeys(deckId: String, seenKeys: List<String>) {
+        if (!isValidDeckId(deckId)) return
+        val capped = seenKeys.filter { it.isNotBlank() }.distinct().take(MAX_DECK_SEEN_KEYS)
+        prefs.edit()
+            .putString(KEY_DECK_SEEN_PREFIX + deckId, JSONArray(capped).toString())
+            .apply()
+    }
+
+    private fun isValidDeckId(deckId: String): Boolean =
+        deckId.length in 1..40 && deckId.all { it in 'a'..'z' || it in '0'..'9' || it == '_' }
+
+    companion object {
+        const val CURRENT_SCHEMA_VERSION = 1
+    }
 
     fun loadPlayers(): List<Player> {
         val raw = safeString(KEY_PLAYERS) ?: return defaultPlayers()
@@ -356,6 +447,35 @@ class LocalStorage(context: Context) {
 
     fun clearActiveMissionSession() {
         prefs.edit().remove(KEY_ACTIVE_MISSIONS).apply()
+    }
+
+    // ---- Resumable round ("ادامهٔ دور قبلی") ----
+    // Same backup-excluded prefs file as the secret-mission session: mafia
+    // roles and Shahnameh Tonight secret answers stay on this device only.
+
+    fun loadResumableSession(): ResumableSession? {
+        val raw = safeString(KEY_RESUMABLE_SESSION)
+        if (raw == null) {
+            // Present but unreadable (wrong stored type): clear it too.
+            if (prefs.contains(KEY_RESUMABLE_SESSION)) clearResumableSession()
+            return null
+        }
+        val session = ResumableSessionStore.decode(raw)
+        if (session == null) {
+            // Corrupt / old-schema / unknown-game data: ignore and clear it
+            // so a bad slot can never crash or wedge the Home banner.
+            clearResumableSession()
+        }
+        return session
+    }
+
+    fun saveResumableSession(session: ResumableSession) {
+        val encoded = ResumableSessionStore.encode(session) ?: return
+        prefs.edit().putString(KEY_RESUMABLE_SESSION, encoded).apply()
+    }
+
+    fun clearResumableSession() {
+        prefs.edit().remove(KEY_RESUMABLE_SESSION).apply()
     }
 
     private inline fun <T> parseArray(key: String, mapper: (JSONObject) -> T?): List<T> {

@@ -1,6 +1,8 @@
 package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -31,10 +33,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Remove
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -56,6 +60,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -64,6 +69,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.core.BackupHelper
+import com.example.core.PatoghBackup
 import com.example.core.getFunRankTitle
 import com.example.core.toFa
 import com.example.data.AVAILABLE_AVATARS
@@ -97,6 +104,8 @@ fun PlayersScreen(
     onAdjustScore: (String, Int) -> Unit,
     onAddScores: (Map<String, Int>) -> Unit,
     onResetScores: () -> Unit,
+    onExportBackup: () -> String,
+    onImportBackup: (PatoghBackup) -> Boolean,
 ) {
     BackHandler { onBack() }
     val palette = PatooghColors.current
@@ -113,6 +122,25 @@ fun PlayersScreen(
     var renameGroupDraft by remember { mutableStateOf("") }
     var showDeleteGroupDialog by remember { mutableStateOf(false) }
     var showInviteDialog by remember { mutableStateOf(false) }
+
+    val context = LocalContext.current
+    var pendingBackup by remember { mutableStateOf<PatoghBackup?>(null) }
+    var backupMessage by remember { mutableStateOf<String?>(null) }
+    val importBackupLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            val parsed = BackupHelper.readBackupText(context, uri)
+                ?.let { BackupHelper.decode(it) }
+            if (parsed == null) {
+                backupMessage =
+                    "این فایل پشتیبان معتبر پاتوق ۲ نیست یا خراب شده است؛ داده‌ی فعلی دست‌نخورده ماند."
+            } else {
+                backupMessage = null
+                pendingBackup = parsed
+            }
+        }
+    }
 
     val activeGroup = remember(groups, activeGroupId) {
         groups.firstOrNull { it.id == activeGroupId } ?: groups.firstOrNull()
@@ -269,6 +297,89 @@ fun PlayersScreen(
                                     }
                                 }
                             }
+                        }
+                    }
+                }
+            }
+
+            // Full Backup Export / Import Card
+            item {
+                Surface(
+                    shape = RoundedCornerShape(22.dp),
+                    color = palette.surface.copy(alpha = 0.96f),
+                    border = BorderStroke(1.5.dp, palette.borderAccent.copy(alpha = 0.55f)),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Text(
+                            text = "پشتیبان‌گیری از داده‌ها",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = palette.primaryLight,
+                        )
+                        Text(
+                            text = "جمع‌ها، امتیازها، گزارش شب، کارت‌های سفارشی و تنظیمات در یک فایل ذخیره می‌شود تا روی گوشی دیگری بازیابی کنید. مأموریت‌های مخفی و جواب‌های خصوصی هرگز در فایل پشتیبان نیستند.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = palette.textSecondary,
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Button(
+                                onClick = {
+                                    val shared = BackupHelper.shareBackupFile(
+                                        context,
+                                        onExportBackup(),
+                                    )
+                                    backupMessage = if (shared) {
+                                        null
+                                    } else {
+                                        "ساختن فایل پشتیبان نشد؛ دوباره تلاش کنید."
+                                    }
+                                },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = palette.primary,
+                                    contentColor = palette.backgroundDeep,
+                                ),
+                                shape = RoundedCornerShape(16.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(50.dp)
+                                    .testTag("export_backup_button"),
+                            ) {
+                                Icon(Icons.Rounded.Share, contentDescription = null)
+                                Spacer(Modifier.width(6.dp))
+                                Text("ساختن فایل پشتیبان")
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    importBackupLauncher.launch(arrayOf("*/*"))
+                                },
+                                border = BorderStroke(1.5.dp, palette.secondaryLight),
+                                shape = RoundedCornerShape(16.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(50.dp)
+                                    .testTag("import_backup_button"),
+                            ) {
+                                Icon(
+                                    Icons.Rounded.FolderOpen,
+                                    contentDescription = null,
+                                    tint = palette.secondaryLight,
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text("بازیابی از فایل", color = palette.secondaryLight)
+                            }
+                        }
+                        backupMessage?.let { message ->
+                            Text(
+                                text = message,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = palette.textPrimary,
+                                modifier = Modifier.testTag("backup_message"),
+                            )
                         }
                     }
                 }
@@ -735,6 +846,47 @@ fun PlayersScreen(
                 onImportGroup(payload.name, payload.players)
             },
             onDismiss = { showInviteDialog = false },
+        )
+    }
+
+    pendingBackup?.let { backup ->
+        AlertDialog(
+            onDismissRequest = { pendingBackup = null },
+            containerColor = palette.surfaceElevated,
+            title = { Text("بازیابی پشتیبان؟", color = palette.primaryLight) },
+            text = {
+                Text(
+                    "این فایل ${backup.groups.size.toFa()} جمع و " +
+                        "${backup.customCardCount.toFa()} کارت سفارشی دارد.\n\n" +
+                        "با بازیابی، جمع‌ها، امتیازها، گزارش شب، کارت‌های سفارشی و تنظیمات فعلی " +
+                        "با داده‌های این فایل جایگزین و داده‌ی فعلی پاک می‌شود؛ این کار برگشت‌پذیر نیست. " +
+                        "نشست مأموریت مخفی فعلی هم پاک می‌شود.",
+                    color = palette.textSecondary,
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val restored = onImportBackup(backup)
+                        pendingBackup = null
+                        backupMessage = if (restored) {
+                            "پشتیبان با موفقیت بازیابی شد؛ جمع‌ها و کارت‌ها برگشتند."
+                        } else {
+                            "بازیابی پشتیبان نشد؛ داده‌ی فعلی دست‌نخورده ماند."
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = palette.primary,
+                        contentColor = palette.backgroundDeep,
+                    ),
+                    modifier = Modifier.testTag("confirm_import_backup_button"),
+                ) { Text("بله، جایگزین کن") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingBackup = null }) {
+                    Text("انصراف", color = palette.textPrimary)
+                }
+            },
         )
     }
 }

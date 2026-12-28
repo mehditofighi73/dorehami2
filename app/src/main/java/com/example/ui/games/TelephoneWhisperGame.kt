@@ -30,6 +30,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -53,6 +54,8 @@ import com.example.ui.components.PatooghTopBar
 import com.example.ui.components.SafeHandoffCard
 import com.example.ui.theme.AppThemeMode
 import com.example.ui.theme.PatooghColors
+import org.json.JSONArray
+import org.json.JSONObject
 
 private enum class WhisperPhase { HANDOFF, WRITE, REVEAL, WINNER_DONE }
 
@@ -67,19 +70,97 @@ fun TelephoneWhisperGame(
     onToggleSound: () -> Unit,
     onAddScores: (Map<String, Int>) -> Unit,
     onRecordMatch: (gameTitle: String, winnerLabel: String, scoreSummary: String) -> Unit,
+    savedSessionPayload: String? = null,
+    onSaveSession: (String) -> Unit = {},
+    onClearSession: () -> Unit = {},
 ) {
     BackHandler { onBack() }
     val palette = PatooghColors.current
     val accent = GameId.TELEPHONE_WHISPER.accentColor
 
+    // Restored once from the on-device resumable slot; corrupt data fails
+    // safe to a fresh chain. The in-progress draft is never persisted.
+    val restored = remember {
+        runCatching {
+            val o = JSONObject(savedSessionPayload ?: return@runCatching null)
+            val orderArr = o.optJSONArray("turnOrderIds") ?: return@runCatching null
+            val order = (0 until orderArr.length()).mapNotNull { i ->
+                players.firstOrNull { it.id == orderArr.optString(i) }
+            }
+            if (order.size < 2) return@runCatching null
+            val chainArr = o.optJSONArray("chain") ?: JSONArray()
+            val entries = (0 until chainArr.length()).mapNotNull { i ->
+                val e = chainArr.optJSONObject(i) ?: return@mapNotNull null
+                val text = e.optString("text").trim()
+                if (text.isEmpty()) null else TelephoneChainEntry(
+                    playerId = e.optString("playerId"),
+                    playerName = e.optString("playerName"),
+                    playerAvatar = e.optString("playerAvatar"),
+                    text = text,
+                )
+            }
+            if (entries.isEmpty()) return@runCatching null
+            Triple(o, order, entries)
+        }.getOrNull()
+    }
+
     var roundSeed by remember { mutableIntStateOf(0) }
-    val turnOrder = remember(roundSeed, players) { players.shuffled() }
-    val chain = remember(roundSeed) { mutableStateListOf<TelephoneChainEntry>() }
-    var phase by remember(roundSeed) { mutableStateOf(WhisperPhase.HANDOFF) }
-    var stepIdx by remember(roundSeed) { mutableIntStateOf(0) }
+    val turnOrder = remember(roundSeed, players) {
+        if (roundSeed == 0 && restored != null) restored.second else players.shuffled()
+    }
+    val chain = remember(roundSeed) {
+        mutableStateListOf<TelephoneChainEntry>().apply {
+            if (roundSeed == 0 && restored != null) addAll(restored.third)
+        }
+    }
+    var phase by remember(roundSeed) {
+        mutableStateOf(
+            if (roundSeed == 0) {
+                // Never resume onto the write screen (previous text visible):
+                // go back to the safe handoff card for the same player.
+                when (runCatching { WhisperPhase.valueOf(restored?.first?.optString("phase") ?: "") }.getOrNull()) {
+                    WhisperPhase.REVEAL -> WhisperPhase.REVEAL
+                    else -> WhisperPhase.HANDOFF
+                }
+            } else WhisperPhase.HANDOFF
+        )
+    }
+    var stepIdx by remember(roundSeed) {
+        mutableIntStateOf(
+            if (roundSeed == 0) (restored?.first?.optInt("stepIdx", 0) ?: 0)
+                .coerceIn(0, (turnOrder.size - 1).coerceAtLeast(0)) else 0
+        )
+    }
     var draft by remember(roundSeed) { mutableStateOf("") }
     var showPreviousText by remember(roundSeed) { mutableStateOf(true) }
     var chosenWinnerId by remember(roundSeed) { mutableStateOf<String?>(null) }
+
+    // Persist after each locked sentence; finishing (winner picked) clears.
+    LaunchedEffect(phase, stepIdx, chain.toList(), turnOrder) {
+        when {
+            phase == WhisperPhase.WINNER_DONE -> onClearSession()
+            chain.isNotEmpty() -> {
+                val chainArr = JSONArray()
+                chain.forEach { e ->
+                    chainArr.put(
+                        JSONObject()
+                            .put("playerId", e.playerId)
+                            .put("playerName", e.playerName)
+                            .put("playerAvatar", e.playerAvatar)
+                            .put("text", e.text)
+                    )
+                }
+                onSaveSession(
+                    JSONObject()
+                        .put("turnOrderIds", JSONArray(turnOrder.map { it.id }))
+                        .put("chain", chainArr)
+                        .put("stepIdx", stepIdx)
+                        .put("phase", phase.name)
+                        .toString()
+                )
+            }
+        }
+    }
 
     Column(modifier = Modifier.fillMaxSize()) {
         PatooghTopBar(
@@ -393,6 +474,7 @@ fun TelephoneWhisperGame(
                         Button(
                             onClick = {
                                 sound.playTombak()
+                                onClearSession()
                                 roundSeed++
                             },
                             colors = ButtonDefaults.buttonColors(
