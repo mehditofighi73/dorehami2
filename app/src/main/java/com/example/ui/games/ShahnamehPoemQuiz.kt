@@ -97,9 +97,22 @@ fun ShahnamehPoemQuizContent(
     val accent = GameId.SHAHNAMEH_TONIGHT.accentColor
 
     var selectedBook by remember { mutableStateOf(GanjoorBook.SHAHNAMEH) }
-    val shahnamehDeck = remember { DeckManager(ShahnamehPoemBank.cards) }
-    val golestanDeck = remember { DeckManager(GolestanBank.cards) }
-    val mixedDeck = remember { DeckManager(ShahnamehPoemBank.cards + GolestanBank.cards) }
+    // Persisted seen state per deck, so poem cards do not repeat across
+    // nights until the bank is exhausted. Cards are keyed by source + id,
+    // which stays stable when card text is edited in a later release.
+    val deckStore = remember { com.example.data.LocalStorage(context) }
+    val shahnamehDeck = remember {
+        DeckManager(ShahnamehPoemBank.cards, deckId = "shahnameh_poem", store = deckStore,
+            keyOf = { "${it.source}:${it.id}" })
+    }
+    val golestanDeck = remember {
+        DeckManager(GolestanBank.cards, deckId = "golestan", store = deckStore,
+            keyOf = { "${it.source}:${it.id}" })
+    }
+    val mixedDeck = remember {
+        DeckManager(ShahnamehPoemBank.cards + GolestanBank.cards, deckId = "ganjoor_mixed", store = deckStore,
+            keyOf = { "${it.source}:${it.id}" })
+    }
     val activeCards = remember(selectedBook) {
         when (selectedBook) {
             GanjoorBook.SHAHNAMEH -> ShahnamehPoemBank.cards

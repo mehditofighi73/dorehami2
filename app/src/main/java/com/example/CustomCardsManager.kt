@@ -32,12 +32,14 @@ class CustomCardsManager(private val storage: LocalStorage) {
     private val customHaftSang = storage.loadCustomHaftSang().toMutableList()
     private val customTwentyQ = storage.loadCustomTwentyQ().toMutableList()
 
-    // Session-scoped no-repeat decks (seeded with persisted custom cards)
-    val locationsDeck = DeckManager(LocationsBank.items + customLocations)
-    val taarofDeck = DeckManager(TaarofBank.items + customTaarof)
-    val proverbsDeck = DeckManager(ProverbsBank.items + customProverbs)
-    val haftSangDeck = DeckManager(HaftSangBank.items + customHaftSang)
-    val twentyQDeck = DeckManager(TraditionalGamesBank.twentyQItems + customTwentyQ)
+    // No-repeat decks (seeded with persisted custom cards). Seen state is
+    // persisted per stable deck id, so cards do not repeat across nights
+    // until the whole bank has been dealt once.
+    val locationsDeck = DeckManager(LocationsBank.items + customLocations, deckId = "locations", store = storage)
+    val taarofDeck = DeckManager(TaarofBank.items + customTaarof, deckId = "taarof", store = storage)
+    val proverbsDeck = DeckManager(ProverbsBank.items + customProverbs, deckId = "proverbs", store = storage)
+    val haftSangDeck = DeckManager(HaftSangBank.items + customHaftSang, deckId = "haft_sang", store = storage)
+    val twentyQDeck = DeckManager(TraditionalGamesBank.twentyQItems + customTwentyQ, deckId = "twenty_q", store = storage)
 
     fun buildCustomPack() = CustomCardPack(
         shahnamehPrompts = customShahnameh.toList(),
@@ -50,6 +52,41 @@ class CustomCardsManager(private val storage: LocalStorage) {
     fun countAllCustomCards() =
         customShahnameh.size + customTaarof.size + customProverbs.size +
             customLocations.size + customHaftSang.size + customTwentyQ.size
+
+    fun twentyQItems(): List<TwentyQItem> = customTwentyQ.toList()
+
+    /**
+     * Replace every custom card list at once (full-backup import):
+     * persist the new lists and resync the decks, keeping seen state for
+     * cards that still exist.
+     */
+    fun replaceAllCustomCards(pack: CustomCardPack, twentyQ: List<TwentyQItem>) {
+        customShahnameh.clear()
+        customShahnameh.addAll(pack.shahnamehPrompts)
+        customProverbs.clear()
+        customProverbs.addAll(pack.proverbs)
+        customHaftSang.clear()
+        customHaftSang.addAll(pack.haftSangCards)
+        customTaarof.clear()
+        customTaarof.addAll(pack.taarofCards)
+        customLocations.clear()
+        customLocations.addAll(pack.locations)
+        customTwentyQ.clear()
+        customTwentyQ.addAll(twentyQ)
+
+        storage.saveCustomShahnamehPrompts(customShahnameh)
+        storage.saveCustomProverbs(customProverbs)
+        storage.saveCustomHaftSang(customHaftSang)
+        storage.saveCustomTaarof(customTaarof)
+        storage.saveCustomLocations(customLocations)
+        storage.saveCustomTwentyQ(customTwentyQ)
+
+        locationsDeck.replaceItems(LocationsBank.items + customLocations)
+        taarofDeck.replaceItems(TaarofBank.items + customTaarof)
+        proverbsDeck.replaceItems(ProverbsBank.items + customProverbs)
+        haftSangDeck.replaceItems(HaftSangBank.items + customHaftSang)
+        twentyQDeck.replaceItems(TraditionalGamesBank.twentyQItems + customTwentyQ)
+    }
 
     // AI-generated cards: deck first (front), then list + persistence,
     // preserving the order the ViewModel used before the extraction.

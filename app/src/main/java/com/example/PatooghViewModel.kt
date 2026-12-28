@@ -4,7 +4,9 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.core.AiCardResult
+import com.example.core.BackupHelper
 import com.example.core.CustomCardPack
+import com.example.core.PatoghBackup
 import com.example.core.GeminiCardGenerator
 import com.example.core.SoundEngine
 import com.example.data.AVAILABLE_AVATARS
@@ -99,23 +101,25 @@ class PatooghViewModel(application: Application) : AndroidViewModel(application)
         initialGroups.firstOrNull { it.id == savedId } ?: initialGroups.first()
     }
 
-    // Session-scoped no-repeat decks; the ones seeded with persisted custom
-    // cards live in CustomCardsManager and are exposed here unchanged.
+    // No-repeat decks with persisted seen state (stable deck ids), so
+    // cards do not repeat across nights until a bank is exhausted. The
+    // ones seeded with persisted custom cards live in CustomCardsManager
+    // and are exposed here unchanged.
     val locationsDeck get() = customCards.locationsDeck
     val taarofDeck get() = customCards.taarofDeck
     val proverbsDeck get() = customCards.proverbsDeck
-    val naqqaliWordsDeck = DeckManager(NaqqaliBank.words)
-    val naqqaliOpeningsDeck = DeckManager(NaqqaliBank.openingLines)
-    val hafezDeck = DeckManager(HafezBank.items)
-    val penaltiesDeck = DeckManager(PenaltiesBank.items)
-    val lettersDeck = DeckManager(EsmFamilBank.letters)
+    val naqqaliWordsDeck = DeckManager(NaqqaliBank.words, deckId = "naqqali_words", store = storage)
+    val naqqaliOpeningsDeck = DeckManager(NaqqaliBank.openingLines, deckId = "naqqali_openings", store = storage)
+    val hafezDeck = DeckManager(HafezBank.items, deckId = "hafez", store = storage)
+    val penaltiesDeck = DeckManager(PenaltiesBank.items, deckId = "penalties", store = storage)
+    val lettersDeck = DeckManager(EsmFamilBank.letters, deckId = "esm_famil_letters", store = storage)
     val haftSangDeck get() = customCards.haftSangDeck
-    val haftSangTwistsDeck = DeckManager(HaftSangBank.twists)
+    val haftSangTwistsDeck = DeckManager(HaftSangBank.twists, deckId = "haft_sang_twists", store = storage)
     val twentyQDeck get() = customCards.twentyQDeck
-    val chistanDeck = DeckManager(TraditionalGamesBank.chistanItems)
-    val courtCasesDeck = DeckManager(NewGamesBank.courtCases)
-    val timeBombCategoriesDeck = DeckManager(NewGamesBank.timeBombCategories)
-    val similarWordPairsDeck = DeckManager(NewGamesBank.similarWordPairs)
+    val chistanDeck = DeckManager(TraditionalGamesBank.chistanItems, deckId = "chistan", store = storage)
+    val courtCasesDeck = DeckManager(NewGamesBank.courtCases, deckId = "court_cases", store = storage)
+    val timeBombCategoriesDeck = DeckManager(NewGamesBank.timeBombCategories, deckId = "time_bomb_categories", store = storage)
+    val similarWordPairsDeck = DeckManager(NewGamesBank.similarWordPairs, deckId = "similar_word_pairs", store = storage)
 
     private val _uiState = MutableStateFlow(
         PatooghUiState(
@@ -863,6 +867,72 @@ class PatooghViewModel(application: Application) : AndroidViewModel(application)
             refreshCustomCardsState()
         }
         return added
+    }
+
+    /**
+     * Full-backup JSON of groups, scores, history, custom cards and
+     * settings. The secret-mission session and private answers are never
+     * included (see BackupHelper).
+     */
+    fun exportBackupJson(): String {
+        val state = _uiState.value
+        return BackupHelper.encode(
+            PatoghBackup(
+                groups = state.groups,
+                activeGroupId = state.activeGroupId,
+                settings = state.settings,
+                customPack = customCards.buildCustomPack(),
+                customTwentyQ = customCards.twentyQItems(),
+                customCrazyCategories = storage.loadCustomCrazyCategories(),
+                hostIndex = state.hostIndex,
+                exportedAtMs = System.currentTimeMillis(),
+            )
+        )
+    }
+
+    /**
+     * Restore a validated full backup, replacing groups, scores, history,
+     * custom cards and settings. The current secret-mission session
+     * belongs to the replaced groups, so it is cleared. Returns false
+     * (leaving current data untouched) if anything fails mid-restore.
+     */
+    fun importBackup(backup: PatoghBackup): Boolean {
+        if (backup.groups.isEmpty()) return false
+        return try {
+            val active = backup.groups.firstOrNull { it.id == backup.activeGroupId }
+                ?: backup.groups.first()
+            storage.saveSavedGroups(backup.groups)
+            storage.saveActiveGroupId(active.id)
+            storage.savePlayers(active.players)
+            storage.saveMatchHistory(active.matchHistory)
+            storage.saveSettings(backup.settings)
+            storage.saveHostIndex(backup.hostIndex)
+            storage.saveCustomCrazyCategories(backup.customCrazyCategories)
+            customCards.replaceAllCustomCards(backup.customPack, backup.customTwentyQ)
+            storage.clearActiveMissionSession()
+            sound.soundEnabled = backup.settings.soundEnabled
+            sound.vibrationEnabled = backup.settings.vibrationEnabled
+            sound.playWin()
+            _uiState.update { state ->
+                state.copy(
+                    players = active.players,
+                    groups = backup.groups,
+                    activeGroupId = active.id,
+                    settings = backup.settings,
+                    matchHistory = active.matchHistory,
+                    hostIndex = backup.hostIndex,
+                    freshCrazyCategories = backup.customCrazyCategories
+                        .takeIf { it.size >= 3 },
+                    freshCardCount = customCards.countAllCustomCards(),
+                    customPack = customCards.buildCustomPack(),
+                    activeMissionSession = null,
+                    naqqalLine = "پشتیبان بازیابی شد! جمع‌ها و کارت‌ها برگشتند 🫖",
+                )
+            }
+            true
+        } catch (_: Exception) {
+            false
+        }
     }
 
     fun recordMatch(gameTitle: String, winnerLabel: String, scoreSummary: String) {

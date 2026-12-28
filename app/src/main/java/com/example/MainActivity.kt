@@ -204,6 +204,8 @@ private fun PatooghApp(vm: PatooghViewModel) {
                             onAdjustScore = vm::addScore,
                             onAddScores = vm::addScores,
                             onResetScores = vm::resetAllScores,
+                            onExportBackup = vm::exportBackupJson,
+                            onImportBackup = vm::importBackup,
                         )
 
                         is AppScreen.CustomCards -> CustomCardsScreen(
