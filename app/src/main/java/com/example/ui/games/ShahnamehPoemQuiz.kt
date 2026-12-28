@@ -34,6 +34,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
@@ -59,6 +60,8 @@ import com.example.data.Player
 import com.example.data.ShahnamehPoemBank
 import com.example.data.ShahnamehPoemCard
 import com.example.ui.components.TimerPill
+import org.json.JSONArray
+import org.json.JSONObject
 import com.example.ui.theme.PatooghColors
 
 private enum class PoemQuizPhase {
@@ -91,28 +94,41 @@ fun ShahnamehPoemQuizContent(
     onAddScores: (Map<String, Int>) -> Unit,
     onRecordMatch: (gameTitle: String, winnerLabel: String, scoreSummary: String) -> Unit,
     onSwitchBackToModes: () -> Unit,
+    savedSessionPayload: String? = null,
+    onSaveSession: (String) -> Unit = {},
+    onClearSession: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val palette = PatooghColors.current
     val accent = GameId.SHAHNAMEH_TONIGHT.accentColor
 
-    var selectedBook by remember { mutableStateOf(GanjoorBook.SHAHNAMEH) }
-    // Persisted seen state per deck, so poem cards do not repeat across
-    // nights until the bank is exhausted. Cards are keyed by source + id,
-    // which stays stable when card text is edited in a later release.
-    val deckStore = remember { com.example.data.LocalStorage(context) }
-    val shahnamehDeck = remember {
-        DeckManager(ShahnamehPoemBank.cards, deckId = "shahnameh_poem", store = deckStore,
-            keyOf = { "${it.source}:${it.id}" })
+    // Restored once from the on-device resumable slot (mode = POEM_QUIZ of
+    // Shahnameh Tonight). Cards are re-found by their Ganjoor URL, which is
+    // unique across both banks; corrupt payloads fail safe to SETUP.
+    val restored = remember {
+        runCatching {
+            val o = JSONObject(savedSessionPayload ?: return@runCatching null)
+            if (o.optString("mode") != "POEM_QUIZ") return@runCatching null
+            val urlsArr = o.optJSONArray("cardUrls") ?: return@runCatching null
+            val allCards = ShahnamehPoemBank.cards + GolestanBank.cards
+            val cards = (0 until urlsArr.length()).mapNotNull { i ->
+                allCards.firstOrNull { it.url == urlsArr.optString(i) }
+            }
+            if (cards.isEmpty() || cards.size != urlsArr.length()) return@runCatching null
+            val savedPhase = runCatching { PoemQuizPhase.valueOf(o.optString("phase")) }.getOrNull()
+            if (savedPhase != PoemQuizPhase.READING && savedPhase != PoemQuizPhase.QUESTION) {
+                return@runCatching null
+            }
+            o to cards
+        }.getOrNull()
     }
-    val golestanDeck = remember {
-        DeckManager(GolestanBank.cards, deckId = "golestan", store = deckStore,
-            keyOf = { "${it.source}:${it.id}" })
+
+    var selectedBook by remember {
+        mutableStateOf(runCatching { GanjoorBook.valueOf(restored?.first?.optString("selectedBook") ?: "") }.getOrDefault(GanjoorBook.SHAHNAMEH))
     }
-    val mixedDeck = remember {
-        DeckManager(ShahnamehPoemBank.cards + GolestanBank.cards, deckId = "ganjoor_mixed", store = deckStore,
-            keyOf = { "${it.source}:${it.id}" })
-    }
+    val shahnamehDeck = remember { DeckManager(ShahnamehPoemBank.cards) }
+    val golestanDeck = remember { DeckManager(GolestanBank.cards) }
+    val mixedDeck = remember { DeckManager(ShahnamehPoemBank.cards + GolestanBank.cards) }
     val activeCards = remember(selectedBook) {
         when (selectedBook) {
             GanjoorBook.SHAHNAMEH -> ShahnamehPoemBank.cards
@@ -120,11 +136,30 @@ fun ShahnamehPoemQuizContent(
             GanjoorBook.MIXED -> ShahnamehPoemBank.cards + GolestanBank.cards
         }
     }
+    // Persisted seen state per deck, so poem cards do not repeat across
+    // nights until the bank is exhausted. Cards are keyed by source + id,
+    // which stays stable when card text is edited in a later release.
+    // (Deck persistence package; the session-only decks above are superseded
+    // by these persisted ones, and the resumable-session restore above is
+    // kept intact.)
+    val deckStore = remember { com.example.data.LocalStorage(context) }
+    val persistedShahnamehDeck = remember {
+        DeckManager(ShahnamehPoemBank.cards, deckId = "shahnameh_poem", store = deckStore,
+            keyOf = { "${it.source}:${it.id}" })
+    }
+    val persistedGolestanDeck = remember {
+        DeckManager(GolestanBank.cards, deckId = "golestan", store = deckStore,
+            keyOf = { "${it.source}:${it.id}" })
+    }
+    val persistedMixedDeck = remember {
+        DeckManager(ShahnamehPoemBank.cards + GolestanBank.cards, deckId = "ganjoor_mixed", store = deckStore,
+            keyOf = { "${it.source}:${it.id}" })
+    }
     val activeDeck = remember(selectedBook) {
         when (selectedBook) {
-            GanjoorBook.SHAHNAMEH -> shahnamehDeck
-            GanjoorBook.GOLESTAN -> golestanDeck
-            GanjoorBook.MIXED -> mixedDeck
+            GanjoorBook.SHAHNAMEH -> persistedShahnamehDeck
+            GanjoorBook.GOLESTAN -> persistedGolestanDeck
+            GanjoorBook.MIXED -> persistedMixedDeck
         }
     }
     val activeAttribution = remember(selectedBook) {
@@ -135,29 +170,69 @@ fun ShahnamehPoemQuizContent(
         }
     }
 
-    var readStyle by remember { mutableStateOf(PoemReadStyle.ALOUD) }
-    var targetCardCount by remember { mutableIntStateOf(5) }
-    var phase by remember { mutableStateOf(PoemQuizPhase.SETUP) }
+    var readStyle by remember { mutableStateOf(runCatching { PoemReadStyle.valueOf(restored?.first?.optString("readStyle") ?: "") }.getOrDefault(PoemReadStyle.ALOUD)) }
+    var targetCardCount by remember { mutableIntStateOf((restored?.first?.optInt("targetCardCount", 5) ?: 5).coerceIn(1, 20)) }
+    var phase by remember { mutableStateOf(runCatching { PoemQuizPhase.valueOf(restored?.first?.optString("phase") ?: "") }.getOrDefault(PoemQuizPhase.SETUP)) }
 
-    var roundCards by remember { mutableStateOf<List<ShahnamehPoemCard>>(emptyList()) }
-    var cardIdx by remember { mutableIntStateOf(0) }
-    var questionIdx by remember { mutableIntStateOf(0) }
-    var readerIdx by remember { mutableIntStateOf(0) }
+    var roundCards by remember { mutableStateOf<List<ShahnamehPoemCard>>(restored?.second ?: emptyList()) }
+    var cardIdx by remember { mutableIntStateOf((restored?.first?.optInt("cardIdx", 0) ?: 0).coerceIn(0, (roundCards.size - 1).coerceAtLeast(0))) }
+    var questionIdx by remember { mutableIntStateOf((restored?.first?.optInt("questionIdx", 0) ?: 0).coerceAtLeast(0)) }
+    var readerIdx by remember { mutableIntStateOf((restored?.first?.optInt("readerIdx", 0) ?: 0).coerceAtLeast(0)) }
 
-    var secondsLeft by remember { mutableIntStateOf(90) }
+    var secondsLeft by remember { mutableIntStateOf((restored?.first?.optInt("secondsLeft", 90) ?: 90).coerceAtLeast(0)) }
     var timerRunning by remember { mutableStateOf(false) }
 
-    var selectedOptionIdx by remember { mutableStateOf<Int?>(null) }
-    var awardedThisQuestion by remember { mutableStateOf(false) }
-    var winnerPickId by remember { mutableStateOf<String?>(null) }
-    var totalCorrect by remember { mutableIntStateOf(0) }
-    var totalAnswered by remember { mutableIntStateOf(0) }
-    var scoresCommitted by remember { mutableStateOf(false) }
-    val sessionScores = remember { mutableStateMapOf<String, Int>() }
+    var selectedOptionIdx by remember { mutableStateOf(restored?.first?.optInt("selectedOptionIdx", -1)?.takeIf { it >= 0 }) }
+    var awardedThisQuestion by remember { mutableStateOf(restored?.first?.optBoolean("awardedThisQuestion", false) ?: false) }
+    var winnerPickId by remember { mutableStateOf(restored?.first?.optString("winnerPickId")?.takeIf { id -> players.any { it.id == id } }) }
+    var totalCorrect by remember { mutableIntStateOf((restored?.first?.optInt("totalCorrect", 0) ?: 0).coerceAtLeast(0)) }
+    var totalAnswered by remember { mutableIntStateOf((restored?.first?.optInt("totalAnswered", 0) ?: 0).coerceAtLeast(0)) }
+    var scoresCommitted by remember { mutableStateOf(restored?.first?.optBoolean("scoresCommitted", false) ?: false) }
+    val sessionScores = remember { mutableStateMapOf<String, Int>().apply { val o = restored?.first?.optJSONObject("sessionScores"); if (o != null) { val k = o.keys(); while (k.hasNext()) { val key = k.next(); put(key, o.optInt(key, 0)) } } } }
 
     val currentCard = roundCards.getOrNull(cardIdx)
     val currentQuestion = currentCard?.questions?.getOrNull(questionIdx)
     val currentReader = players.getOrNull(readerIdx % players.size.coerceAtLeast(1))
+
+
+    // Persist the quiz round while reading/answering; SUMMARY is the finish
+    // line and clears the slot. SETUP never replaces another saved round.
+    LaunchedEffect(
+        phase, selectedBook, readStyle, targetCardCount, roundCards, cardIdx,
+        questionIdx, readerIdx, selectedOptionIdx, awardedThisQuestion,
+        winnerPickId, totalCorrect, totalAnswered, scoresCommitted,
+        sessionScores.toMap(),
+    ) {
+        when {
+            phase == PoemQuizPhase.SUMMARY -> onClearSession()
+            (phase == PoemQuizPhase.READING || phase == PoemQuizPhase.QUESTION) &&
+                roundCards.isNotEmpty() -> {
+                val scoresObj = JSONObject()
+                sessionScores.forEach { (k, v) -> scoresObj.put(k, v) }
+                onSaveSession(
+                    JSONObject()
+                        .put("mode", "POEM_QUIZ")
+                        .put("selectedBook", selectedBook.name)
+                        .put("readStyle", readStyle.name)
+                        .put("targetCardCount", targetCardCount)
+                        .put("phase", phase.name)
+                        .put("cardUrls", JSONArray(roundCards.map { it.url }))
+                        .put("cardIdx", cardIdx)
+                        .put("questionIdx", questionIdx)
+                        .put("readerIdx", readerIdx)
+                        .put("secondsLeft", secondsLeft)
+                        .put("selectedOptionIdx", selectedOptionIdx ?: -1)
+                        .put("awardedThisQuestion", awardedThisQuestion)
+                        .put("winnerPickId", winnerPickId ?: "")
+                        .put("totalCorrect", totalCorrect)
+                        .put("totalAnswered", totalAnswered)
+                        .put("scoresCommitted", scoresCommitted)
+                        .put("sessionScores", scoresObj)
+                        .toString()
+                )
+            }
+        }
+    }
 
     fun startNewSession() {
         val picked = activeDeck.drawMultiple(targetCardCount.coerceIn(1, activeCards.size))

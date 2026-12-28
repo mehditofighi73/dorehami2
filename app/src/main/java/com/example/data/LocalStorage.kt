@@ -18,6 +18,7 @@ private const val KEY_CUSTOM_SHAHNAMEH = "custom_shahnameh_prompts_json"
 private const val KEY_ONBOARDING_SEEN = "has_seen_onboarding"
 private const val KEY_HOST_INDEX = "host_rotation_index"
 private const val KEY_ACTIVE_MISSIONS = "active_secret_missions_json"
+private const val KEY_RESUMABLE_SESSION = "resumable_session_json"
 private const val KEY_AI_ENABLED = "ai_features_enabled"
 private const val KEY_STAR_SCORING = "star_scoring_enabled"
 private const val KEY_TONIGHT_STAKE = "tonight_stake"
@@ -446,6 +447,35 @@ class LocalStorage(context: Context) : DeckStateStore {
 
     fun clearActiveMissionSession() {
         prefs.edit().remove(KEY_ACTIVE_MISSIONS).apply()
+    }
+
+    // ---- Resumable round ("ادامهٔ دور قبلی") ----
+    // Same backup-excluded prefs file as the secret-mission session: mafia
+    // roles and Shahnameh Tonight secret answers stay on this device only.
+
+    fun loadResumableSession(): ResumableSession? {
+        val raw = safeString(KEY_RESUMABLE_SESSION)
+        if (raw == null) {
+            // Present but unreadable (wrong stored type): clear it too.
+            if (prefs.contains(KEY_RESUMABLE_SESSION)) clearResumableSession()
+            return null
+        }
+        val session = ResumableSessionStore.decode(raw)
+        if (session == null) {
+            // Corrupt / old-schema / unknown-game data: ignore and clear it
+            // so a bad slot can never crash or wedge the Home banner.
+            clearResumableSession()
+        }
+        return session
+    }
+
+    fun saveResumableSession(session: ResumableSession) {
+        val encoded = ResumableSessionStore.encode(session) ?: return
+        prefs.edit().putString(KEY_RESUMABLE_SESSION, encoded).apply()
+    }
+
+    fun clearResumableSession() {
+        prefs.edit().remove(KEY_RESUMABLE_SESSION).apply()
     }
 
     private inline fun <T> parseArray(key: String, mapper: (JSONObject) -> T?): List<T> {

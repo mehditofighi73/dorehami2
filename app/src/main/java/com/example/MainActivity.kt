@@ -150,6 +150,10 @@ private fun PatooghApp(vm: PatooghViewModel) {
                                 onOpenPenaltyWheel = { vm.navigateTo(AppScreen.PenaltyWheel()) },
                                 onOpenNightReport = { vm.navigateTo(AppScreen.NightReport) },
                                 onSelectGame = { game -> vm.navigateTo(AppScreen.Rules(game)) },
+                                resumableGameTitle = state.resumableSession?.gameId?.title,
+                                resumableGameEmoji = state.resumableSession?.gameId?.emoji ?: "▶️",
+                                onResumeSession = vm::resumeResumableSession,
+                                onDiscardSession = { vm.clearResumableSession() },
                             )
                         }
 
@@ -307,6 +311,9 @@ private fun PatooghApp(vm: PatooghViewModel) {
                                 onToggleSound = vm::toggleSound,
                                 onAddScores = vm::awardMatchScores,
                                 onRecordMatch = vm::recordMatch,
+                                savedSessionPayload = state.resumableSession?.takeIf { it.gameId == GameId.SHAHNAMEH_TONIGHT }?.payload,
+                                onSaveSession = { payload -> vm.saveResumableSession(GameId.SHAHNAMEH_TONIGHT, payload) },
+                                onClearSession = { vm.clearResumableSession(GameId.SHAHNAMEH_TONIGHT) },
                             )
 
                             GameId.GOL_YA_POOCH -> GolYaPoochGame(
@@ -494,6 +501,9 @@ private fun PatooghApp(vm: PatooghViewModel) {
                                 onToggleSound = vm::toggleSound,
                                 onAddScores = vm::awardMatchScores,
                                 onRecordMatch = vm::recordMatch,
+                                savedSessionPayload = state.resumableSession?.takeIf { it.gameId == GameId.PATOGH_COURT }?.payload,
+                                onSaveSession = { payload -> vm.saveResumableSession(GameId.PATOGH_COURT, payload) },
+                                onClearSession = { vm.clearResumableSession(GameId.PATOGH_COURT) },
                                 onOpenPenaltyWheel = { loserId -> vm.navigateTo(AppScreen.PenaltyWheel(loserId)) },
                             )
 
@@ -508,6 +518,9 @@ private fun PatooghApp(vm: PatooghViewModel) {
                                 onToggleSound = vm::toggleSound,
                                 onAddScore = vm::awardSingleMatchWinner,
                                 onRecordMatch = vm::recordMatch,
+                                savedSessionPayload = state.resumableSession?.takeIf { it.gameId == GameId.TIME_BOMB }?.payload,
+                                onSaveSession = { payload -> vm.saveResumableSession(GameId.TIME_BOMB, payload) },
+                                onClearSession = { vm.clearResumableSession(GameId.TIME_BOMB) },
                             )
 
                             GameId.TELEPHONE_WHISPER -> TelephoneWhisperGame(
@@ -520,6 +533,9 @@ private fun PatooghApp(vm: PatooghViewModel) {
                                 onToggleSound = vm::toggleSound,
                                 onAddScores = vm::awardMatchScores,
                                 onRecordMatch = vm::recordMatch,
+                                savedSessionPayload = state.resumableSession?.takeIf { it.gameId == GameId.TELEPHONE_WHISPER }?.payload,
+                                onSaveSession = { payload -> vm.saveResumableSession(GameId.TELEPHONE_WHISPER, payload) },
+                                onClearSession = { vm.clearResumableSession(GameId.TELEPHONE_WHISPER) },
                             )
 
                             GameId.HAFT_SIN_COOP -> HaftSinCoopGame(
@@ -544,6 +560,9 @@ private fun PatooghApp(vm: PatooghViewModel) {
                                 onToggleSound = vm::toggleSound,
                                 onAddScores = vm::awardMatchScores,
                                 onRecordMatch = vm::recordMatch,
+                                savedSessionPayload = state.resumableSession?.takeIf { it.gameId == GameId.MAFIA_NARRATOR }?.payload,
+                                onSaveSession = { payload -> vm.saveResumableSession(GameId.MAFIA_NARRATOR, payload) },
+                                onClearSession = { vm.clearResumableSession(GameId.MAFIA_NARRATOR) },
                             )
 
                             GameId.HAFEZ_FAL -> HafezFalGame(
@@ -575,10 +594,13 @@ private fun PatooghApp(vm: PatooghViewModel) {
                         text = {
                             val activePlaying = state.screen as? AppScreen.Playing
                             Text(
-                                text = if (activePlaying?.gameId == GameId.SECRET_MISSION) {
-                                    "خیالتان راحت! مأموریت‌های مخفی ذخیره می‌مانند و می‌توانید در پس‌زمینه‌ی بازی‌های دیگر ادامه بدهید و هر وقت خواستید برگردید."
-                                } else {
-                                    "وضعیت فعلی این دور بسته می‌شود. امتیازهایی که تا الان ثبت شده‌اند در جدول باقی می‌مانند."
+                                text = when {
+                                    activePlaying?.gameId == GameId.SECRET_MISSION ->
+                                        "خیالتان راحت! مأموریت‌های مخفی ذخیره می‌مانند و می‌توانید در پس‌زمینه‌ی بازی‌های دیگر ادامه بدهید و هر وقت خواستید برگردید."
+                                    state.resumableSession?.gameId == activePlaying?.gameId ->
+                                        "دور نیمه‌کاره و اطلاعات مخفی آن از روی گوشی پاک می‌شود و دیگر «ادامهٔ دور قبلی» برایش نمی‌آید. امتیازهای ثبت‌شده در جدول می‌مانند."
+                                    else ->
+                                        "وضعیت فعلی این دور بسته می‌شود. امتیازهایی که تا الان ثبت شده‌اند در جدول باقی می‌مانند."
                                 },
                                 color = palette.textPrimary,
                             )
@@ -587,6 +609,10 @@ private fun PatooghApp(vm: PatooghViewModel) {
                             TextButton(
                                 onClick = {
                                     showExitGameDialog = false
+                                    // Confirmed exit clears this game's saved round.
+                                    (state.screen as? AppScreen.Playing)?.let { playing ->
+                                        vm.clearResumableSessionOnExit(playing.gameId)
+                                    }
                                     vm.navigateBack()
                                 }
                             ) {

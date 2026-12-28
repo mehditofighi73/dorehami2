@@ -3,6 +3,8 @@ package com.example.data
 import androidx.compose.ui.graphics.Color
 import com.example.core.toFa
 import com.example.ui.theme.AppThemeMode
+import java.security.MessageDigest
+import kotlin.random.Random
 
 val AVAILABLE_AVATARS = listOf("🧿", "🍉", "🫖", "🐟", "🥖", "🚗", "🌹", "🍋")
 
@@ -318,17 +320,80 @@ data class AppSettings(
 )
 
 /**
- * Helper to deal items randomly without repeating until the full deck is exhausted.
+ * Persistence for deck state: the keys of cards already drawn in the
+ * current cycle, per stable deck id. Implemented by [LocalStorage].
  */
-class DeckManager<T>(initialItems: List<T>) {
+interface DeckStateStore {
+    fun loadSeenDeckKeys(deckId: String): List<String>
+    fun saveSeenDeckKeys(deckId: String, seenKeys: List<String>)
+}
+
+/**
+ * Helper to deal items randomly without repeating until the full deck is exhausted.
+ *
+ * When a [deckId] and [store] are given, the drawn ("seen") cards of the
+ * current cycle are persisted, so a card does not repeat across app
+ * launches until the whole bank has been dealt once; only then does a new
+ * shuffled cycle start. Seen state is keyed by a short hash of [keyOf]
+ * (by default the item's `toString()`), so bank content changes are
+ * tolerated: keys that no longer match any item are ignored, and new or
+ * changed items simply enter the pool as unseen. Without a store the deck
+ * behaves exactly as the original session-only deck.
+ */
+class DeckManager<T>(
+    initialItems: List<T>,
+    private val deckId: String? = null,
+    private val store: DeckStateStore? = null,
+    private val keyOf: (T) -> String = { it.toString() },
+    private val random: Random = Random.Default,
+) {
     private val masterItems = initialItems.toMutableList()
-    private val remaining = initialItems.shuffled().toMutableList()
+    private val seenKeys = mutableSetOf<String>()
+    private val remaining = mutableListOf<T>()
+
+    init {
+        if (deckId != null && store != null) {
+            val masterKeys = masterItems.map { itemKey(it) }.toSet()
+            seenKeys += store.loadSeenDeckKeys(deckId).filter { it in masterKeys }
+        }
+        refillRemainingFromSeen()
+    }
+
+    // Short stable key for an item; hashing keeps persisted state small even
+    // for cards whose text form is long (poems, scenarios).
+    private fun itemKey(item: T): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+            .digest(keyOf(item).toByteArray(Charsets.UTF_8))
+        return digest.joinToString("") { "%02x".format(it) }.take(16)
+    }
+
+    private fun persistSeen() {
+        if (deckId != null && store != null) {
+            store.saveSeenDeckKeys(deckId, seenKeys.toList())
+        }
+    }
+
+    private fun refillRemainingFromSeen() {
+        remaining.clear()
+        remaining.addAll(masterItems.filter { itemKey(it) !in seenKeys }.shuffled(random))
+        if (remaining.isEmpty() && masterItems.isNotEmpty()) {
+            // The previous cycle was fully dealt (possibly in an earlier
+            // session): start a fresh shuffled cycle.
+            seenKeys.clear()
+            remaining.addAll(masterItems.shuffled(random))
+            persistSeen()
+        }
+    }
 
     fun draw(): T {
         if (remaining.isEmpty()) {
-            remaining.addAll(masterItems.shuffled())
+            seenKeys.clear()
+            remaining.addAll(masterItems.shuffled(random))
         }
-        return remaining.removeAt(0)
+        val item = remaining.removeAt(0)
+        seenKeys += itemKey(item)
+        persistSeen()
+        return item
     }
 
     fun drawMultiple(count: Int): List<T> {
@@ -338,22 +403,54 @@ class DeckManager<T>(initialItems: List<T>) {
         repeat(drawCount) {
             if (remaining.isEmpty()) {
                 // Start a new cycle only after exhausting the current deck, while
-                // excluding items already selected in this same batch.
-                remaining.addAll(masterItems.filterNot { item -> item in result }.shuffled())
+                // excluding items already selected in this same batch. Those
+                // batch items count as seen in the new cycle, so they do not
+                // repeat next session either.
+                seenKeys.clear()
+                seenKeys += result.map { itemKey(it) }
+                remaining.addAll(masterItems.filterNot { item -> item in result }.shuffled(random))
             }
-            if (remaining.isNotEmpty()) result.add(remaining.removeAt(0))
+            if (remaining.isNotEmpty()) {
+                val item = remaining.removeAt(0)
+                result.add(item)
+                seenKeys += itemKey(item)
+            }
         }
+        persistSeen()
         return result
     }
 
     fun addFreshCard(item: T, toFront: Boolean = true) {
         masterItems.add(item)
+        // A freshly added card is unseen by definition, even if an equal
+        // card was already dealt in this cycle.
+        seenKeys.remove(itemKey(item))
         if (toFront) remaining.add(0, item) else remaining.add(item)
+        persistSeen()
     }
 
     fun removeCard(item: T) {
         masterItems.remove(item)
         remaining.remove(item)
+        val key = itemKey(item)
+        if (masterItems.none { itemKey(it) == key }) {
+            seenKeys.remove(key)
+        }
+        persistSeen()
+    }
+
+    /**
+     * Swap the whole pool (e.g. after a backup import replaced the custom
+     * cards). Seen keys that still match an item stay seen; removed items
+     * are forgotten and new items enter the pool unseen.
+     */
+    fun replaceItems(newItems: List<T>) {
+        masterItems.clear()
+        masterItems.addAll(newItems)
+        val masterKeys = masterItems.map { itemKey(it) }.toSet()
+        seenKeys.retainAll(masterKeys)
+        refillRemainingFromSeen()
+        persistSeen()
     }
 
     fun allItems(): List<T> = masterItems.toList()

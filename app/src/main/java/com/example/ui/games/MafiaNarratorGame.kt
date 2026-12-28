@@ -35,6 +35,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -65,6 +66,8 @@ import com.example.ui.components.SafeHandoffCard
 import com.example.ui.components.TimerPill
 import com.example.ui.theme.AppThemeMode
 import com.example.ui.theme.PatooghColors
+import org.json.JSONArray
+import org.json.JSONObject
 
 private enum class MafiaPhase {
     SETUP,
@@ -93,35 +96,64 @@ fun MafiaNarratorGame(
     onToggleSound: () -> Unit,
     onAddScores: (Map<String, Int>) -> Unit,
     onRecordMatch: (gameTitle: String, winnerLabel: String, scoreSummary: String) -> Unit,
+    savedSessionPayload: String? = null,
+    onSaveSession: (String) -> Unit = {},
+    onClearSession: () -> Unit = {},
 ) {
     BackHandler { onBack() }
     val palette = PatooghColors.current
     val accent = GameId.MAFIA_NARRATOR.accentColor
 
-    var scenario by remember { mutableStateOf(MafiaScenario.FAMILY_FAST) }
-    var gentleWording by remember { mutableStateOf(true) }
-    var nightCuesEnabled by remember { mutableStateOf(true) }
-    var phase by remember { mutableStateOf(MafiaPhase.SETUP) }
-    var nightCount by remember { mutableIntStateOf(1) }
-    var dealIdx by remember { mutableIntStateOf(0) }
-    var roleMap by remember { mutableStateOf<Map<String, MafiaRole>>(emptyMap()) }
-    val eliminatedIds = remember { mutableStateListOf<String>() }
+    // Restored once from the on-device resumable slot (roles never leave the
+    // phone). Corrupt or stale payloads fail safe to a fresh setup.
+    val restored = remember {
+        runCatching {
+            val o = JSONObject(savedSessionPayload ?: return@runCatching null)
+            val rolesObj = o.optJSONObject("roleMap") ?: return@runCatching null
+            val playerIds = players.map { it.id }.toSet()
+            val roles = mutableMapOf<String, MafiaRole>()
+            val keys = rolesObj.keys()
+            while (keys.hasNext()) {
+                val k = keys.next()
+                val role = runCatching { MafiaRole.valueOf(rolesObj.optString(k)) }.getOrNull()
+                if (k in playerIds && role != null) roles[k] = role
+            }
+            if (roles.isEmpty()) return@runCatching null
+            val restoredPhase = runCatching { MafiaPhase.valueOf(o.optString("phase")) }
+                .getOrDefault(MafiaPhase.SETUP)
+            if (restoredPhase == MafiaPhase.SETUP || restoredPhase == MafiaPhase.GAME_OVER) {
+                return@runCatching null
+            }
+            o to roles
+        }.getOrNull()
+    }
+    fun restoredEnum(name: String, fallback: MafiaPhase): MafiaPhase =
+        runCatching { MafiaPhase.valueOf(restored?.first?.optString(name) ?: "") }.getOrDefault(fallback)
+
+    var scenario by remember { mutableStateOf(runCatching { MafiaScenario.valueOf(restored?.first?.optString("scenario") ?: "") }.getOrDefault(MafiaScenario.FAMILY_FAST)) }
+    var gentleWording by remember { mutableStateOf(restored?.first?.optBoolean("gentleWording", true) ?: true) }
+    var nightCuesEnabled by remember { mutableStateOf(restored?.first?.optBoolean("nightCuesEnabled", true) ?: true) }
+    var phase by remember { mutableStateOf(restoredEnum("phase", MafiaPhase.SETUP).let { if (it == MafiaPhase.DEAL_REVEAL) MafiaPhase.DEAL_HANDOFF else it }) }
+    var nightCount by remember { mutableIntStateOf((restored?.first?.optInt("nightCount", 1) ?: 1).coerceAtLeast(1)) }
+    var dealIdx by remember { mutableIntStateOf((restored?.first?.optInt("dealIdx", 0) ?: 0).coerceIn(0, players.size.coerceAtLeast(1) - 1)) }
+    var roleMap by remember { mutableStateOf<Map<String, MafiaRole>>(restored?.second ?: emptyMap()) }
+    val eliminatedIds = remember { mutableStateListOf<String>().apply { val arr = restored?.first?.optJSONArray("eliminatedIds"); if (arr != null) for (i in 0 until arr.length()) { val id = arr.optString(i); if (players.any { it.id == id } && id !in this) add(id) } } }
 
     // Pro role states
-    var armorIntact by remember { mutableStateOf(true) }
-    var sniperShotsLeft by remember { mutableIntStateOf(1) }
-    var mayorVetoAvailable by remember { mutableStateOf(true) }
+    var armorIntact by remember { mutableStateOf(restored?.first?.optBoolean("armorIntact", true) ?: true) }
+    var sniperShotsLeft by remember { mutableIntStateOf((restored?.first?.optInt("sniperShotsLeft", 1) ?: 1).coerceAtLeast(0)) }
+    var mayorVetoAvailable by remember { mutableStateOf(restored?.first?.optBoolean("mayorVetoAvailable", true) ?: true) }
 
-    var mafiaTargetId by remember { mutableStateOf<String?>(null) }
-    var doctorSaveId by remember { mutableStateOf<String?>(null) }
-    var detectiveTargetId by remember { mutableStateOf<String?>(null) }
-    var sniperTargetId by remember { mutableStateOf<String?>(null) }
-    var lastNightSummary by remember { mutableStateOf("") }
+    var mafiaTargetId by remember { mutableStateOf(restored?.first?.optString("mafiaTargetId")?.takeIf { id -> players.any { it.id == id } }) }
+    var doctorSaveId by remember { mutableStateOf(restored?.first?.optString("doctorSaveId")?.takeIf { id -> players.any { it.id == id } }) }
+    var detectiveTargetId by remember { mutableStateOf(restored?.first?.optString("detectiveTargetId")?.takeIf { id -> players.any { it.id == id } }) }
+    var sniperTargetId by remember { mutableStateOf(restored?.first?.optString("sniperTargetId")?.takeIf { id -> players.any { it.id == id } }) }
+    var lastNightSummary by remember { mutableStateOf(restored?.first?.optString("lastNightSummary") ?: "") }
 
-    var secondsLeft by remember { mutableIntStateOf(scenario.discussSeconds) }
+    var secondsLeft by remember { mutableIntStateOf((restored?.first?.optInt("secondsLeft", scenario.discussSeconds) ?: scenario.discussSeconds).coerceAtLeast(0)) }
     var timerRunning by remember { mutableStateOf(false) }
-    var winner by remember { mutableStateOf(MafiaWinner.ONGOING) }
-    var scoresAwarded by remember { mutableStateOf(false) }
+    var winner by remember { mutableStateOf(runCatching { MafiaWinner.valueOf(restored?.first?.optString("winner") ?: "") }.getOrDefault(MafiaWinner.ONGOING)) }
+    var scoresAwarded by remember { mutableStateOf(restored?.first?.optBoolean("scoresAwarded", false) ?: false) }
 
     val alivePlayers = players.filter { it.id !in eliminatedIds }
     val aliveIds = alivePlayers.map { it.id }.toSet()
@@ -251,6 +283,47 @@ fun MafiaNarratorGame(
             return true
         }
         return false
+    }
+
+
+    // Persist on every meaningful transition (not in SETUP, so merely opening
+    // the game never replaces another game's saved round). Finishing clears.
+    LaunchedEffect(
+        phase, scenario, gentleWording, nightCuesEnabled, nightCount, dealIdx,
+        roleMap, eliminatedIds.toList(), armorIntact, sniperShotsLeft,
+        mayorVetoAvailable, mafiaTargetId, doctorSaveId, detectiveTargetId,
+        sniperTargetId, lastNightSummary, winner, scoresAwarded,
+    ) {
+        when {
+            phase == MafiaPhase.GAME_OVER -> onClearSession()
+            phase != MafiaPhase.SETUP && roleMap.isNotEmpty() -> {
+                val rolesObj = JSONObject()
+                roleMap.forEach { (k, v) -> rolesObj.put(k, v.name) }
+                onSaveSession(
+                    JSONObject()
+                        .put("scenario", scenario.name)
+                        .put("gentleWording", gentleWording)
+                        .put("nightCuesEnabled", nightCuesEnabled)
+                        .put("phase", phase.name)
+                        .put("nightCount", nightCount)
+                        .put("dealIdx", dealIdx)
+                        .put("roleMap", rolesObj)
+                        .put("eliminatedIds", JSONArray(eliminatedIds.toList()))
+                        .put("armorIntact", armorIntact)
+                        .put("sniperShotsLeft", sniperShotsLeft)
+                        .put("mayorVetoAvailable", mayorVetoAvailable)
+                        .put("mafiaTargetId", mafiaTargetId ?: "")
+                        .put("doctorSaveId", doctorSaveId ?: "")
+                        .put("detectiveTargetId", detectiveTargetId ?: "")
+                        .put("sniperTargetId", sniperTargetId ?: "")
+                        .put("lastNightSummary", lastNightSummary)
+                        .put("secondsLeft", secondsLeft)
+                        .put("winner", winner.name)
+                        .put("scoresAwarded", scoresAwarded)
+                        .toString()
+                )
+            }
+        }
     }
 
     AccurateCountdownEffect(
@@ -950,6 +1023,7 @@ fun MafiaNarratorGame(
                     Button(
                         onClick = {
                             sound.playTombak()
+                            onClearSession()
                             phase = MafiaPhase.SETUP
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = palette.primary, contentColor = palette.backgroundDeep),
