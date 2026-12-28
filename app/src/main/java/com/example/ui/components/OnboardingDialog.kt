@@ -46,18 +46,18 @@ private data class OnboardingStep(
 private val onboardingSteps = listOf(
     OnboardingStep(
         emoji = "📱",
-        title = "گوشی را دست‌به‌دست کن!",
-        description = "برای کل دورهمی فقط یک گوشی کافی است. هر نفر در نوبت خودش کارت را می‌بیند و بعد گوشی را به نفر بعدی می‌دهد.",
+        title = "یه گوشی، یه جمع، یه سماور!",
+        description = "برای کل دورهمی فقط یک گوشی کافی است؛ مثل استکان چای دست‌به‌دستش کنید، هر نفر در نوبت خودش کارت را ببیند و بدهد به نفر بعدی. قدم‌تون رو چشم!",
     ),
     OnboardingStep(
         emoji = "🤫",
-        title = "کارت‌های مخفی و آفلاین",
-        description = "در بازی‌های مخفی مثل «مهمون ناخونده» یا «شاهنامه‌ی امشب»، فقط وقتی کارت را نگه داری دیده می‌شود و هیچ خاطره‌ای به اینترنت نمی‌رود.",
+        title = "شتر دیدی ندیدی!",
+        description = "در بازی‌های مخفی مثل «مهمون ناخونده» یا «شاهنامه‌ی امشب»، کارت فقط وقتی نگهش داری دیده می‌شود و هیچ خاطره‌ای از این پاتوق بیرون نمی‌رود؛ همه‌چیز آفلاین و توی همین گوشی است.",
     ),
     OnboardingStep(
         emoji = "🏆",
-        title = "جمع‌های جدا و کارنامه‌ی تصویری",
-        description = "برای «خانواده» و «دوستان» جمع جدا بساز، با QR کارت‌های خودتان را ردوبدل کنید و آخر شب تصویر کارنامه را در گروه بفرستید!",
+        title = "هر جمعی، بساط خودش!",
+        description = "برای «خانواده» و «دوستان» جمع جدا بسازید، با کد QR کارت‌های خودتان را ردوبدل کنید و آخر شب کارنامه‌ی تصویری را بفرستید توی گروه تا جای غایب‌ها سبز شود!",
     ),
 )
 
@@ -138,7 +138,7 @@ fun FirstRunOnboardingDialog(
                         onClick = onFinish,
                         modifier = Modifier.testTag("onboarding_skip_button"),
                     ) {
-                        Text("رد کردن", color = palette.textSecondary)
+                        Text("فعلاً رد کن، برو بازی", color = palette.textSecondary)
                     }
                     Button(
                         onClick = {
@@ -154,7 +154,7 @@ fun FirstRunOnboardingDialog(
                             .testTag("onboarding_next_button"),
                     ) {
                         Text(
-                            text = if (isLast) "بزن بریم!" else "بعدی",
+                            text = if (isLast) "سماور روشنه، بزن بریم!" else "قدم بعدی",
                             fontWeight = FontWeight.Bold,
                         )
                     }
