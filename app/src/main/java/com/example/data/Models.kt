@@ -103,7 +103,7 @@ enum class GameId(
     ),
     TAAROF_BATTLE(
         title = "نبرد تعارف",
-        subtitle = "قابل نداره، قدم‌تون رو چشم!",
+        subtitle = "قابلی نداره!",
         emoji = "🫖",
         minPlayers = 2,
         ruleLines = listOf(
