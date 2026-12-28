@@ -27,6 +27,7 @@ import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.MilitaryTech
 import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.SportsEsports
@@ -54,6 +55,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -107,6 +110,7 @@ fun HomeScreen(
     onOpenCustomCards: () -> Unit,
     onOpenPenaltyWheel: () -> Unit,
     onOpenNightReport: () -> Unit,
+    onOpenHallOfFame: () -> Unit = {},
     onSelectGame: (GameId) -> Unit,
     resumableGameTitle: String? = null,
     resumableGameEmoji: String = "▶️",
@@ -565,6 +569,20 @@ fun HomeScreen(
                             modifier = Modifier.weight(1f),
                         )
                         ToolShortcutCard(
+                            icon = Icons.Rounded.MilitaryTech,
+                            title = "تالار افتخار",
+                            subtitle = "قهرمان‌ها و رکوردهای جمع",
+                            accent = palette.primaryLight,
+                            onClick = onOpenHallOfFame,
+                            testTag = "home_hall_of_fame_button",
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        ToolShortcutCard(
                             icon = Icons.Rounded.QrCode2,
                             title = "کارت‌سازی و QR",
                             subtitle = if (customCardCount > 0) {
@@ -659,6 +677,9 @@ fun HomeScreen(
                         ),
                         modifier = Modifier
                             .height(48.dp)
+                            .semantics {
+                                stateDescription = if (vibrationEnabled) "ویبره روشن" else "ویبره خاموش"
+                            }
                             .testTag("home_vibration_chip"),
                     ) {
                         Box(
@@ -693,6 +714,13 @@ fun HomeScreen(
                         modifier = Modifier
                             .weight(1f)
                             .height(48.dp)
+                            .semantics {
+                                stateDescription = if (starScoringEnabled) {
+                                    "امتیاز ستاره‌ای روشن"
+                                } else {
+                                    "امتیاز عددی خام"
+                                }
+                            }
                             .testTag("home_star_scoring_chip"),
                     ) {
                         Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 10.dp)) {
@@ -716,6 +744,13 @@ fun HomeScreen(
                         modifier = Modifier
                             .weight(1f)
                             .height(48.dp)
+                            .semantics {
+                                stateDescription = if (aiFeaturesEnabled) {
+                                    "دکمه‌های AI روشن"
+                                } else {
+                                    "حالت تمام‌آفلاین"
+                                }
+                            }
                             .testTag("home_ai_toggle_chip"),
                     ) {
                         Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 10.dp)) {
@@ -744,6 +779,9 @@ fun HomeScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(48.dp)
+                        .semantics {
+                            stateDescription = if (goldenRoundEnabled) "دور طلایی فعال" else "دور طلایی غیرفعال"
+                        }
                         .testTag("home_golden_round_chip"),
                 ) {
                     Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 12.dp)) {

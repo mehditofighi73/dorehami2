@@ -31,6 +31,7 @@ import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.MilitaryTech
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -82,6 +83,7 @@ fun NightReportScreen(
     onToggleSound: () -> Unit,
     onClearHistory: () -> Unit,
     onOpenPenaltyWheel: (String?) -> Unit,
+    onOpenHallOfFame: () -> Unit = {},
 ) {
     BackHandler { onBack() }
     val context = LocalContext.current
@@ -319,6 +321,27 @@ fun NightReportScreen(
                 }
             }
 
+            // Hall of fame of this group
+            item {
+                OutlinedButton(
+                    onClick = onOpenHallOfFame,
+                    border = BorderStroke(1.5.dp, palette.primaryLight),
+                    shape = RoundedCornerShape(18.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(54.dp)
+                        .testTag("night_report_hall_of_fame_button"),
+                ) {
+                    Icon(Icons.Rounded.MilitaryTech, contentDescription = null, tint = palette.primaryLight)
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = "تالار افتخار این جمع 🏆",
+                        color = palette.primaryLight,
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                }
+            }
+
             // Visual Score Distribution Bars
             if (totalPoints > 0) {
                 item {
@@ -448,6 +471,7 @@ fun NightReportScreen(
                         OutlinedButton(
                             onClick = onClearHistory,
                             border = BorderStroke(1.dp, palette.dangerLight.copy(alpha = 0.5f)),
+                            modifier = Modifier.height(48.dp),
                         ) {
                             Icon(
                                 Icons.Rounded.DeleteOutline,

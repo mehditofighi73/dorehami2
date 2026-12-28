@@ -52,6 +52,7 @@ sealed interface AppScreen {
     data object CustomCards : AppScreen
     data object PartyPlanner : AppScreen
     data object NightReport : AppScreen
+    data object HallOfFame : AppScreen
     data class PenaltyWheel(val suggestedLoserId: String? = null) : AppScreen
     data class Rules(val gameId: GameId) : AppScreen
     data class Playing(val gameId: GameId) : AppScreen
