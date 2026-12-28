@@ -12,7 +12,7 @@ data class CourtCase(
 
 object NewGamesBank {
 
-    // 3.1 مأموریت مخفی — 24 clean, hilarious in-person missions
+    // 3.1 مأموریت مخفی — 30 clean, hilarious in-person missions
     val secretMissions: List<String> = listOf(
         "کاری کن یکی از بازیکنان کلمه‌ی «واقعاً» را بگوید!",
         "سه نفر را متقاعد کن که به ساعتشان یا ساعت گوشی نگاه کنند.",
@@ -38,9 +38,15 @@ object NewGamesBank {
         "یک تعریف خیلی اغراق‌آمیز از چای، میوه یا تنقلات روی میز بکن.",
         "کاری کن یکی دیگر از تو بخواهد جمله‌ات را دوباره تکرار کنی.",
         "با یک نفر دیگر دقیقاً همزمان جمله‌ی «دقیقاً!» را بگویی.",
+        "کاری کن یکی از بازیکنان خودش پیشنهاد بدهد «یه چای دیگه بریزم؟».",
+        "بدون گفتن کلمه‌ی «یلدا»، کاری کن کسی اسم یک خوراکی شب یلدا را بگوید.",
+        "کاری کن دو نفر سرِ اینکه ته‌دیگ مال کیست، تعارف بازی کنند!",
+        "یک نفر را متقاعد کن که از دستپخت میزبان با صدای بلند تعریف کند.",
+        "کاری کن کسی ضرب‌المثلی بگوید که کلمه‌ی «آب» در آن باشد.",
+        "سه نفر را وادار کن همزمان به یک سمت اتاق نگاه کنند!",
     )
 
-    // 3.7 کلمه ممنوعه‌ی سراسری — 12 sets of 3 everyday Persian words
+    // 3.7 کلمه ممنوعه‌ی سراسری — 16 sets of 3 everyday Persian words
     val forbiddenWordSets: List<List<String>> = listOf(
         listOf("آره", "خب", "یعنی"),
         listOf("ببین", "واقعاً", "اصلاً"),
@@ -54,9 +60,13 @@ object NewGamesBank {
         listOf("فکر", "می‌شه", "بگو"),
         listOf("حالا", "چیز", "اصولاً"),
         listOf("جدی", "یه لحظه", "بابا"),
+        listOf("دقیقاً", "مثلاً", "کلاً"),
+        listOf("همین", "اون", "این"),
+        listOf("می‌دونی", "قشنگ", "یهو"),
+        listOf("خلاصه", "آخرش", "تازه"),
     )
 
-    // 3.2 دادگاه پاتوق — 16 absurd, clean Iranian courtroom cases
+    // 3.2 دادگاه پاتوق — 20 absurd, clean Iranian courtroom cases
     val courtCases: List<CourtCase> = listOf(
         CourtCase(
             charge = "خوردن آخرین تکه‌ی ته‌دیگ زعفرانی و انداختن تقصیر گردن گربه‌ی همسایه!",
@@ -186,6 +196,38 @@ object NewGamesBank {
                 "متهم ادعا می‌کند «خنده‌ی پیش‌پیشکی» حق طبیعی‌اش است!",
             ),
         ),
+        CourtCase(
+            charge = "خوردن سهم آجیل شب یلدا قبل از رسیدن مهمان‌ها و مرتب کردن پوست‌ها طوری که معلوم نشود!",
+            funnyPunishment = "دانه کردن یک انار کامل برای کل جمع با حوصله و لبخند!",
+            sampleEvidence = listOf(
+                "کاسه‌ی آجیل دقیقاً به اندازه‌ی یک مشت سبک‌تر شده است.",
+                "روی میز آثار پوست پسته با الگوی مشکوک دیده می‌شود.",
+            ),
+        ),
+        CourtCase(
+            charge = "خوابیدن وسط فیلم خانوادگی و ادعای «من بیدار بودم، فقط چشمام استراحت می‌کرد»!",
+            funnyPunishment = "تعریف کردن خلاصه‌ی فیلم با حدس و گمان به مدت ۳۰ ثانیه!",
+            sampleEvidence = listOf(
+                "صدای خروپف ملایم در لحظه‌ی اوج فیلم ثبت شده است.",
+                "متهم اسم شخصیت اصلی را هم اشتباه گفت.",
+            ),
+        ),
+        CourtCase(
+            charge = "تعارف کردن غذای دستپخت بقیه به مهمان‌ها به اسم دستپخت خودش!",
+            funnyPunishment = "اعتراف رسمی و تشکر بلند از آشپز واقعی جمع!",
+            sampleEvidence = listOf(
+                "آشپز واقعی هنوز با پیش‌بند کنار در ایستاده بود.",
+                "متهم حتی نمی‌دانست غذا چطور پخته شده است.",
+            ),
+        ),
+        CourtCase(
+            charge = "گذاشتن سبزه‌ی سیزده‌بدر روی کاپوت ماشین بقیه و فرار از صحنه!",
+            funnyPunishment = "شستن شیشه‌ی جلوی ماشین شاکی با کلی تعارف و عذرخواهی!",
+            sampleEvidence = listOf(
+                "روبان قرمز سبزه دقیقاً همرنگ روبان متهم است.",
+                "شاهد دیده متهم با خنده از کنار رودخانه دور شده است.",
+            ),
+        ),
     )
 
     val surpriseEvidencePool: List<String> = listOf(
@@ -199,9 +241,13 @@ object NewGamesBank {
         "مدرک ناگهانی: قاضی متوجه شد شاهدِ اصلی خودش هم توی این ماجرا دست داشته!",
         "مدرک ناگهانی: یک برگه استعفا از «تعارف الکی» روی میز دادگاه کشف شد!",
         "مدرک ناگهانی: مشخص شد متهم ۵ دقیقه قبل از شروع دادگاه یک بیسکویت اضافه برداشته!",
+        "مدرک ناگهانی: یک استکان چای نیم‌خورده دقیقاً کنار صندلی متهم پیدا شد!",
+        "مدرک ناگهانی: مادربزرگ جمع شهادت داد که این کار «از بچگی عادتش بوده»!",
+        "مدرک ناگهانی: روی دستمال سفره با خط متهم نوشته شده: «من نبودم، تعارف بود»!",
+        "مدرک ناگهانی: مشخص شد شاهد اصلی همان کسی است که چای دوم را ریخته بود!",
     )
 
-    // 3.10 بمب ساعتی — 24 fast-paced Persian categories
+    // 3.10 بمب ساعتی — 32 fast-paced Persian categories
     val timeBombCategories: List<String> = listOf(
         "چیزی که توی یخچال پیدا می‌شه",
         "اسم یک شهر ایران",
@@ -227,9 +273,17 @@ object NewGamesBank {
         "یه وسیله‌ی مدرسه",
         "چیزی که با «ب» شروع می‌شه",
         "چیزی که آدم صبح‌ها اول از همه سراغش می‌ره",
+        "سوغات یک شهر ایران",
+        "وسیله‌ی خانه‌ی مادربزرگ",
+        "خوراکی شب یلدا",
+        "بازی قدیمی ایرانی",
+        "ساز ایرانی",
+        "چیزی که سر سفره‌ی شب یلدا هست",
+        "اسم یک پل یا میدان معروف ایران",
+        "چیزی که توی بازار سنتی می‌فروشن",
     )
 
-    // نفوذیِ واژه‌ی مخفی — 12 clean paired similar Iranian words
+    // نفوذیِ واژه‌ی مخفی — 18 clean paired similar Iranian words
     val similarWordPairs: List<SimilarWordPair> = listOf(
         SimilarWordPair(citizenWord = "چای دارچین", impostorWord = "قهوه‌ی ترک", category = "نوشیدنی"),
         SimilarWordPair(citizenWord = "قرمه‌سبزی", impostorWord = "خورش قیمه", category = "غذای ایرانی"),
@@ -243,6 +297,12 @@ object NewGamesBank {
         SimilarWordPair(citizenWord = "سفره‌ی هفت‌سین", impostorWord = "شب یلدا", category = "آیین ایرانی"),
         SimilarWordPair(citizenWord = "باقلوا", impostorWord = "زولبیا و بامیه", category = "شیرینی"),
         SimilarWordPair(citizenWord = "کوهنوردی", impostorWord = "پیاده‌روی در پارک", category = "تفریح"),
+        SimilarWordPair(citizenWord = "نان سنگک", impostorWord = "نان بربری", category = "نان"),
+        SimilarWordPair(citizenWord = "فالوده شیرازی", impostorWord = "بستنی سنتی زعفرانی", category = "دسر خنک"),
+        SimilarWordPair(citizenWord = "تخته‌نرد", impostorWord = "شطرنج", category = "بازی فکری"),
+        SimilarWordPair(citizenWord = "چهارشنبه‌سوری", impostorWord = "سیزده‌بدر", category = "آیین ایرانی"),
+        SimilarWordPair(citizenWord = "شربت خاکشیر", impostorWord = "شربت آلبالو", category = "نوشیدنی"),
+        SimilarWordPair(citizenWord = "بازار وکیل شیراز", impostorWord = "بازار تجریش تهران", category = "بازار سنتی"),
     )
 }
 
