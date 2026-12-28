@@ -108,6 +108,10 @@ fun HomeScreen(
     onOpenPenaltyWheel: () -> Unit,
     onOpenNightReport: () -> Unit,
     onSelectGame: (GameId) -> Unit,
+    resumableGameTitle: String? = null,
+    resumableGameEmoji: String = "▶️",
+    onResumeSession: () -> Unit = {},
+    onDiscardSession: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val palette = PatooghColors.current
@@ -235,6 +239,50 @@ fun HomeScreen(
                                         overflow = TextOverflow.Ellipsis,
                                     )
                                 }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Resume an in-progress round saved before the app was closed.
+            if (resumableGameTitle != null) {
+                item {
+                    Surface(
+                        onClick = onResumeSession,
+                        shape = RoundedCornerShape(24.dp),
+                        color = palette.surfaceElevated,
+                        border = BorderStroke(2.dp, palette.primary),
+                        shadowElevation = 6.dp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("home_resume_session_button"),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 18.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Text(resumableGameEmoji, fontSize = 30.sp)
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "ادامهٔ دور قبلی: $resumableGameTitle",
+                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = palette.primaryLight,
+                                )
+                                Text(
+                                    text = "دور نیمه‌کاره روی همین گوشی ذخیره شده؛ از همان‌جا ادامه بدهید.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = palette.textSecondary,
+                                )
+                            }
+                            TextButton(
+                                onClick = onDiscardSession,
+                                modifier = Modifier.testTag("home_discard_session_button"),
+                            ) {
+                                Text("حذف دور", color = palette.dangerLight)
                             }
                         }
                     }

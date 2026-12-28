@@ -28,6 +28,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -51,6 +52,8 @@ import com.example.ui.components.PatooghTopBar
 import com.example.ui.components.TimerPill
 import com.example.ui.theme.AppThemeMode
 import com.example.ui.theme.PatooghColors
+import org.json.JSONArray
+import org.json.JSONObject
 
 private enum class CourtPhase { TRIAL, VERDICT }
 
@@ -86,14 +89,41 @@ fun PatoghCourtGame(
     onAddScores: (Map<String, Int>) -> Unit,
     onRecordMatch: (gameTitle: String, winnerLabel: String, scoreSummary: String) -> Unit,
     onOpenPenaltyWheel: (String?) -> Unit,
+    savedSessionPayload: String? = null,
+    onSaveSession: (String) -> Unit = {},
+    onClearSession: () -> Unit = {},
 ) {
     BackHandler { onBack() }
     val palette = PatooghColors.current
     val accent = GameId.PATOGH_COURT.accentColor
 
+    // Restored once from the on-device resumable slot; corrupt data fails
+    // safe to a fresh case. A trial in progress is the saved round.
+    val restored = remember {
+        runCatching {
+            val o = JSONObject(savedSessionPayload ?: return@runCatching null)
+            val charge = o.optString("charge").trim()
+            val punishment = o.optString("funnyPunishment").trim()
+            if (charge.isEmpty() || punishment.isEmpty()) return@runCatching null
+            val evidenceArr = o.optJSONArray("sampleEvidence") ?: JSONArray()
+            val evidence = (0 until evidenceArr.length()).map { evidenceArr.optString(it) }
+                .filter { it.isNotBlank() }
+            val orderArr = o.optJSONArray("roleOrderIds") ?: return@runCatching null
+            val order = (0 until orderArr.length()).mapNotNull { i ->
+                players.firstOrNull { it.id == orderArr.optString(i) }
+            }
+            if (order.size < 3) return@runCatching null
+            Triple(o, com.example.data.CourtCase(charge, punishment, evidence), order)
+        }.getOrNull()
+    }
+
     var roundSeed by remember { mutableIntStateOf(0) }
-    var currentCase by remember(roundSeed) { mutableStateOf(drawCase()) }
-    val roleOrder = remember(roundSeed, players) { players.shuffled() }
+    var currentCase by remember(roundSeed) {
+        mutableStateOf(if (roundSeed == 0 && restored != null) restored.second else drawCase())
+    }
+    val roleOrder = remember(roundSeed, players) {
+        if (roundSeed == 0 && restored != null) restored.third else players.shuffled()
+    }
     val roles = remember(roleOrder) { assignCourtRoles(roleOrder) }
     val defendant = roles.defendant
     val judge = roles.judge
@@ -101,12 +131,45 @@ fun PatoghCourtGame(
     val prosecutor = roles.prosecutor
 
     val revealedEvidence = remember(roundSeed) {
-        mutableStateListOf<String>().apply { addAll(currentCase.sampleEvidence.take(1)) }
+        mutableStateListOf<String>().apply {
+            if (roundSeed == 0 && restored != null) {
+                val arr = restored.first.optJSONArray("revealedEvidence")
+                if (arr != null) {
+                    for (i in 0 until arr.length()) {
+                        val ev = arr.optString(i)
+                        if (ev.isNotBlank() && ev !in this) add(ev)
+                    }
+                }
+            }
+            if (isEmpty()) addAll(currentCase.sampleEvidence.take(1))
+        }
     }
-    var secondsLeft by remember(roundSeed) { mutableIntStateOf(45) }
+    var secondsLeft by remember(roundSeed) {
+        mutableIntStateOf(
+            if (roundSeed == 0) (restored?.first?.optInt("secondsLeft", 45) ?: 45).coerceIn(0, 45) else 45
+        )
+    }
     var timerRunning by remember(roundSeed) { mutableStateOf(false) }
     var phase by remember(roundSeed) { mutableStateOf(CourtPhase.TRIAL) }
     var isGuilty by remember(roundSeed) { mutableStateOf(false) }
+
+    // Persist the trial (case, roles, revealed evidence); the verdict is the
+    // finish line and clears the slot.
+    LaunchedEffect(phase, currentCase, roleOrder, revealedEvidence.toList()) {
+        when (phase) {
+            CourtPhase.VERDICT -> onClearSession()
+            CourtPhase.TRIAL -> onSaveSession(
+                JSONObject()
+                    .put("charge", currentCase.charge)
+                    .put("funnyPunishment", currentCase.funnyPunishment)
+                    .put("sampleEvidence", JSONArray(currentCase.sampleEvidence))
+                    .put("roleOrderIds", JSONArray(roleOrder.map { it.id }))
+                    .put("revealedEvidence", JSONArray(revealedEvidence.toList()))
+                    .put("secondsLeft", secondsLeft)
+                    .toString()
+            )
+        }
+    }
 
     AccurateCountdownEffect(
         running = timerRunning && phase == CourtPhase.TRIAL,
@@ -368,6 +431,7 @@ fun PatoghCourtGame(
                 Button(
                     onClick = {
                         sound.playTombak()
+                        onClearSession()
                         roundSeed++
                     },
                     colors = ButtonDefaults.buttonColors(

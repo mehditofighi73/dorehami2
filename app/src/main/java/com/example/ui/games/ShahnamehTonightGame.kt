@@ -45,6 +45,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -75,6 +76,8 @@ import com.example.data.ShahnamehTone
 import com.example.ui.components.PatooghTopBar
 import com.example.ui.theme.AppThemeMode
 import com.example.ui.theme.PatooghColors
+import org.json.JSONArray
+import org.json.JSONObject
 
 private enum class ShahnamehGameMode {
     MEMORY_STORY,
@@ -112,40 +115,109 @@ fun ShahnamehTonightGame(
     onToggleSound: () -> Unit,
     onAddScores: (Map<String, Int>) -> Unit,
     onRecordMatch: (gameTitle: String, winnerLabel: String, scoreSummary: String) -> Unit,
+    savedSessionPayload: String? = null,
+    onSaveSession: (String) -> Unit = {},
+    onClearSession: () -> Unit = {},
 ) {
     BackHandler { onBack() }
     val context = LocalContext.current
     val palette = PatooghColors.current
     val accent = GameId.SHAHNAMEH_TONIGHT.accentColor
 
-    // Strictly in-memory session data (never persisted to SharedPreferences or cloud).
-    var gameMode by remember { mutableStateOf(ShahnamehGameMode.MEMORY_STORY) }
-    var selectedChapter by remember { mutableStateOf(ShahnamehChapter.ALL) }
-    var selectedTone by remember { mutableStateOf(ShahnamehTone.ALL) }
-    var selectedStyle by remember { mutableStateOf(NarrationStyle.PLAIN) }
+    // Secret answers are stored ONLY in the on-device, cloud-backup-excluded
+    // resumable slot so an interrupted night can continue; they are cleared
+    // when the scroll finishes, on confirmed exit, or via the wipe button.
+    // Corrupt payloads fail safe to a fresh night. The answer draft is
+    // never persisted.
+    val restored = remember {
+        runCatching {
+            val o = JSONObject(savedSessionPayload ?: return@runCatching null)
+            if (o.optString("mode") == ShahnamehGameMode.POEM_QUIZ.name) return@runCatching o
+            fun parseEntries(key: String): List<MemoryEntry> {
+                val arr = o.optJSONArray(key) ?: return emptyList()
+                return (0 until arr.length()).mapNotNull { i ->
+                    val e = arr.optJSONObject(i) ?: return@mapNotNull null
+                    val answer = e.optString("answer").trim()
+                    if (answer.isEmpty()) null else MemoryEntry(
+                        authorId = e.optString("authorId"),
+                        authorName = e.optString("authorName"),
+                        authorAvatar = e.optString("authorAvatar"),
+                        prompt = e.optString("prompt"),
+                        answer = answer,
+                    )
+                }
+            }
+            if (parseEntries("entries").isEmpty()) return@runCatching null
+            if (o.optString("phase") == ShahnamehPhase.SCROLL_END.name) return@runCatching null
+            val savedPhase = o.optString("phase")
+            if ((savedPhase == ShahnamehPhase.CHAPTER_GUESS.name ||
+                    savedPhase == ShahnamehPhase.CHAPTER_REVEAL.name) &&
+                parseEntries("shuffledChapters").isEmpty()
+            ) return@runCatching null
+            o
+        }.getOrNull()
+    }
+    val restoredIsPoemQuiz = restored?.optString("mode") == ShahnamehGameMode.POEM_QUIZ.name
+    fun restoredEntries(key: String): List<MemoryEntry> {
+        val arr = restored?.optJSONArray(key) ?: return emptyList()
+        return (0 until arr.length()).mapNotNull { i ->
+            val e = arr.optJSONObject(i) ?: return@mapNotNull null
+            val answer = e.optString("answer").trim()
+            if (answer.isEmpty()) null else MemoryEntry(
+                authorId = e.optString("authorId"),
+                authorName = e.optString("authorName"),
+                authorAvatar = e.optString("authorAvatar"),
+                prompt = e.optString("prompt"),
+                answer = answer,
+            )
+        }
+    }
+
+    var gameMode by remember {
+        mutableStateOf(if (restoredIsPoemQuiz) ShahnamehGameMode.POEM_QUIZ else ShahnamehGameMode.MEMORY_STORY)
+    }
+    var selectedChapter by remember {
+        mutableStateOf(runCatching { ShahnamehChapter.valueOf(restored?.optString("selectedChapter") ?: "") }.getOrDefault(ShahnamehChapter.ALL))
+    }
+    var selectedTone by remember {
+        mutableStateOf(runCatching { ShahnamehTone.valueOf(restored?.optString("selectedTone") ?: "") }.getOrDefault(ShahnamehTone.ALL))
+    }
+    var selectedStyle by remember {
+        mutableStateOf(runCatching { NarrationStyle.valueOf(restored?.optString("selectedStyle") ?: "") }.getOrDefault(NarrationStyle.PLAIN))
+    }
     val allPrompts = remember(extraPrompts, selectedChapter, selectedTone) {
         (ShahnamehBank.promptsFor(selectedChapter, selectedTone) + extraPrompts).distinct()
     }
     val promptDeck = remember(allPrompts) { mutableStateListOf<String>().apply { addAll(allPrompts.shuffled()) } }
-    val entries = remember { mutableStateListOf<MemoryEntry>() }
-    val sessionScores = remember { mutableStateMapOf<String, Int>() }
-    val liveTitles = remember { mutableStateMapOf<String, String>() }
-    val fooledEntries = remember { mutableStateListOf<MemoryEntry>() }
-    var funniestEntry by remember { mutableStateOf<MemoryEntry?>(null) }
+    val entries = remember { mutableStateListOf<MemoryEntry>().apply { if (!restoredIsPoemQuiz) addAll(restoredEntries("entries")) } }
+    val sessionScores = remember { mutableStateMapOf<String, Int>().apply { val o = restored?.optJSONObject("sessionScores"); if (!restoredIsPoemQuiz && o != null) { val k = o.keys(); while (k.hasNext()) { val key = k.next(); put(key, o.optInt(key, 0)) } } } }
+    val liveTitles = remember { mutableStateMapOf<String, String>().apply { val o = restored?.optJSONObject("liveTitles"); if (!restoredIsPoemQuiz && o != null) { val k = o.keys(); while (k.hasNext()) { val key = k.next(); put(key, o.optString(key)) } } } }
+    val fooledEntries = remember { mutableStateListOf<MemoryEntry>().apply { if (!restoredIsPoemQuiz) addAll(restoredEntries("fooledEntries")) } }
+    var funniestEntry by remember { mutableStateOf(if (restoredIsPoemQuiz) null else restoredEntries("funniestEntry").firstOrNull()) }
 
-    var phase by remember { mutableStateOf(ShahnamehPhase.COLLECT_HANDOFF) }
-    var collectPlayerIdx by remember { mutableIntStateOf(0) }
-    var questionStep by remember { mutableIntStateOf(0) } // 0..1 per player
-    var currentPrompt by remember { mutableStateOf(promptDeck.firstOrNull() ?: allPrompts.first()) }
+    var phase by remember {
+        mutableStateOf(
+            if (restoredIsPoemQuiz) ShahnamehPhase.COLLECT_HANDOFF
+            else when (runCatching { ShahnamehPhase.valueOf(restored?.optString("phase") ?: "") }.getOrNull()) {
+                // Never resume onto the write screen: safe handoff first.
+                ShahnamehPhase.CHAPTER_GUESS -> ShahnamehPhase.CHAPTER_GUESS
+                ShahnamehPhase.CHAPTER_REVEAL -> ShahnamehPhase.CHAPTER_REVEAL
+                else -> ShahnamehPhase.COLLECT_HANDOFF
+            }
+        )
+    }
+    var collectPlayerIdx by remember { mutableIntStateOf(if (restoredIsPoemQuiz) 0 else (restored?.optInt("collectPlayerIdx", 0) ?: 0).coerceIn(0, (players.size - 1).coerceAtLeast(0))) }
+    var questionStep by remember { mutableIntStateOf(if (restoredIsPoemQuiz) 0 else (restored?.optInt("questionStep", 0) ?: 0).coerceIn(0, QUESTIONS_PER_PLAYER - 1)) } // 0..1 per player
+    var currentPrompt by remember { mutableStateOf(if (!restoredIsPoemQuiz) restored?.optString("currentPrompt")?.takeIf { it.isNotBlank() } ?: (promptDeck.firstOrNull() ?: allPrompts.first()) else (promptDeck.firstOrNull() ?: allPrompts.first())) }
     var answerDraft by remember { mutableStateOf("") }
     var infoNotice by remember { mutableStateOf("") }
 
-    var shuffledChapters by remember { mutableStateOf<List<MemoryEntry>>(emptyList()) }
-    var chapterIdx by remember { mutableIntStateOf(0) }
-    var guessedAuthorId by remember { mutableStateOf<String?>(null) }
-    var wasCorrectGuess by remember { mutableStateOf(false) }
-    var detectivePickedId by remember { mutableStateOf<String?>(null) }
-    var scoresCommitted by remember { mutableStateOf(false) }
+    var shuffledChapters by remember { mutableStateOf(if (restoredIsPoemQuiz) emptyList() else restoredEntries("shuffledChapters")) }
+    var chapterIdx by remember { mutableIntStateOf(if (restoredIsPoemQuiz) 0 else (restored?.optInt("chapterIdx", 0) ?: 0).coerceIn(0, (shuffledChapters.size - 1).coerceAtLeast(0))) }
+    var guessedAuthorId by remember { mutableStateOf(if (restoredIsPoemQuiz) null else restored?.optString("guessedAuthorId")?.takeIf { id -> players.any { it.id == id } }) }
+    var wasCorrectGuess by remember { mutableStateOf(!restoredIsPoemQuiz && (restored?.optBoolean("wasCorrectGuess", false) ?: false)) }
+    var detectivePickedId by remember { mutableStateOf(if (restoredIsPoemQuiz) null else restored?.optString("detectivePickedId")?.takeIf { id -> players.any { it.id == id } }) }
+    var scoresCommitted by remember { mutableStateOf(!restoredIsPoemQuiz && (restored?.optBoolean("scoresCommitted", false) ?: false)) }
 
     fun drawNextPrompt(): String {
         if (promptDeck.isEmpty()) promptDeck.addAll(allPrompts.shuffled())
@@ -183,6 +255,7 @@ fun ShahnamehTonightGame(
     }
 
     fun wipeAndRestart() {
+        onClearSession()
         entries.clear()
         sessionScores.clear()
         liveTitles.clear()
@@ -203,6 +276,65 @@ fun ShahnamehTonightGame(
         phase = ShahnamehPhase.COLLECT_HANDOFF
         Toast.makeText(context, "همه‌ی خاطره‌ها پاک شدند!", Toast.LENGTH_SHORT).show()
         sound.playTick()
+    }
+
+
+    // Persist the memory-story round once at least one secret answer exists;
+    // the finished scroll clears the slot (answers do not linger).
+    LaunchedEffect(
+        gameMode, phase, entries.toList(), sessionScores.toMap(), liveTitles.toMap(),
+        fooledEntries.toList(), funniestEntry, collectPlayerIdx, questionStep,
+        currentPrompt, shuffledChapters, chapterIdx, guessedAuthorId,
+        wasCorrectGuess, detectivePickedId, scoresCommitted,
+        selectedChapter, selectedTone, selectedStyle,
+    ) {
+        if (gameMode != ShahnamehGameMode.MEMORY_STORY) return@LaunchedEffect
+        when {
+            phase == ShahnamehPhase.SCROLL_END -> onClearSession()
+            entries.isNotEmpty() -> {
+                fun entriesJson(list: List<MemoryEntry>): JSONArray {
+                    val arr = JSONArray()
+                    list.forEach { e ->
+                        arr.put(
+                            JSONObject()
+                                .put("authorId", e.authorId)
+                                .put("authorName", e.authorName)
+                                .put("authorAvatar", e.authorAvatar)
+                                .put("prompt", e.prompt)
+                                .put("answer", e.answer)
+                        )
+                    }
+                    return arr
+                }
+                val scoresObj = JSONObject()
+                sessionScores.forEach { (k, v) -> scoresObj.put(k, v) }
+                val titlesObj = JSONObject()
+                liveTitles.forEach { (k, v) -> titlesObj.put(k, v) }
+                onSaveSession(
+                    JSONObject()
+                        .put("mode", ShahnamehGameMode.MEMORY_STORY.name)
+                        .put("selectedChapter", selectedChapter.name)
+                        .put("selectedTone", selectedTone.name)
+                        .put("selectedStyle", selectedStyle.name)
+                        .put("entries", entriesJson(entries.toList()))
+                        .put("sessionScores", scoresObj)
+                        .put("liveTitles", titlesObj)
+                        .put("fooledEntries", entriesJson(fooledEntries.toList()))
+                        .put("funniestEntry", entriesJson(listOfNotNull(funniestEntry)))
+                        .put("phase", phase.name)
+                        .put("collectPlayerIdx", collectPlayerIdx)
+                        .put("questionStep", questionStep)
+                        .put("currentPrompt", currentPrompt)
+                        .put("shuffledChapters", entriesJson(shuffledChapters))
+                        .put("chapterIdx", chapterIdx)
+                        .put("guessedAuthorId", guessedAuthorId ?: "")
+                        .put("wasCorrectGuess", wasCorrectGuess)
+                        .put("detectivePickedId", detectivePickedId ?: "")
+                        .put("scoresCommitted", scoresCommitted)
+                        .toString()
+                )
+            }
+        }
     }
 
     fun buildScrollText(): String {
@@ -305,6 +437,9 @@ fun ShahnamehTonightGame(
                     onAddScores = onAddScores,
                     onRecordMatch = onRecordMatch,
                     onSwitchBackToModes = { gameMode = ShahnamehGameMode.MEMORY_STORY },
+                    savedSessionPayload = if (restoredIsPoemQuiz) savedSessionPayload else null,
+                    onSaveSession = onSaveSession,
+                    onClearSession = onClearSession,
                 )
             } else {
             // Privacy lock pill
@@ -325,7 +460,7 @@ fun ShahnamehTonightGame(
                         modifier = Modifier.size(16.dp),
                     )
                     Text(
-                        text = "فقط روی همین گوشی • آفلاین و بدون ذخیره",
+                        text = "فقط روی همین گوشی • آفلاین؛ برای ادامهٔ دور ذخیره و با پایان دور پاک می‌شود",
                         style = MaterialTheme.typography.labelMedium,
                         color = palette.secondaryLight,
                     )

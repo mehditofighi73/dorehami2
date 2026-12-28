@@ -57,6 +57,7 @@ import com.example.data.Player
 import com.example.ui.components.PatooghTopBar
 import com.example.ui.theme.AppThemeMode
 import com.example.ui.theme.PatooghColors
+import org.json.JSONObject
 import kotlinx.coroutines.delay
 import kotlin.random.Random
 
@@ -75,17 +76,69 @@ fun TimeBombGame(
     onToggleSound: () -> Unit,
     onAddScore: (String, Int) -> Unit,
     onRecordMatch: (gameTitle: String, winnerLabel: String, scoreSummary: String) -> Unit,
+    savedSessionPayload: String? = null,
+    onSaveSession: (String) -> Unit = {},
+    onClearSession: () -> Unit = {},
 ) {
     BackHandler { onBack() }
     val palette = PatooghColors.current
     val accent = GameId.TIME_BOMB.accentColor
 
-    val lives = remember(players) { mutableStateMapOf<String, Int>().apply { players.forEach { put(it.id, 3) } } }
-    var holderIdx by remember { mutableIntStateOf(0) }
-    var currentCategory by remember { mutableStateOf(drawCategory()) }
-    var phase by remember { mutableStateOf(BombPhase.READY) }
+    // Restored once from the on-device resumable slot. The hidden fuse is
+    // never persisted: a round interrupted mid-tick resumes at READY with
+    // the same lives, category and holder. Corrupt data fails safe.
+    val restored = remember {
+        runCatching {
+            val o = JSONObject(savedSessionPayload ?: return@runCatching null)
+            val livesObj = o.optJSONObject("lives") ?: return@runCatching null
+            val restoredLives = players.associate { player ->
+                player.id to livesObj.optInt(player.id, 3).coerceIn(0, 3)
+            }
+            if (restoredLives.values.all { it == 3 }) return@runCatching null
+            if (restoredLives.values.count { it > 0 } < 2) return@runCatching null
+            o to restoredLives
+        }.getOrNull()
+    }
+
+    val lives = remember(players) {
+        mutableStateMapOf<String, Int>().apply {
+            players.forEach { put(it.id, restored?.second?.get(it.id) ?: 3) }
+        }
+    }
+    var holderIdx by remember { mutableIntStateOf((restored?.first?.optInt("holderIdx", 0) ?: 0).coerceAtLeast(0)) }
+    var currentCategory by remember {
+        mutableStateOf(restored?.first?.optString("category")?.takeIf { it.isNotBlank() } ?: drawCategory())
+    }
+    var phase by remember {
+        mutableStateOf(
+            if (restored?.first?.optString("phase") == BombPhase.BOOM.name) BombPhase.BOOM else BombPhase.READY
+        )
+    }
     var roundToken by remember { mutableIntStateOf(0) }
-    var blastedPlayer by remember { mutableStateOf<Player?>(null) }
+    var blastedPlayer by remember {
+        mutableStateOf(players.firstOrNull { it.id == restored?.first?.optString("blastedPlayerId") })
+    }
+
+    // Persist once a life has been lost (merely opening the game must not
+    // replace another game's saved round); finishing clears the slot.
+    LaunchedEffect(phase, holderIdx, currentCategory, lives.toMap(), blastedPlayer) {
+        when {
+            phase == BombPhase.GAME_OVER -> onClearSession()
+            lives.values.any { it < 3 } -> {
+                val livesObj = JSONObject()
+                lives.forEach { (k, v) -> livesObj.put(k, v) }
+                onSaveSession(
+                    JSONObject()
+                        .put("lives", livesObj)
+                        .put("holderIdx", holderIdx)
+                        .put("category", currentCategory)
+                        .put("phase", if (phase == BombPhase.BOOM) BombPhase.BOOM.name else BombPhase.READY.name)
+                        .put("blastedPlayerId", blastedPlayer?.id ?: "")
+                        .toString()
+                )
+            }
+        }
+    }
 
     val alivePlayers = players.filter { (lives[it.id] ?: 0) > 0 }
     val currentHolder = alivePlayers.getOrNull(holderIdx % alivePlayers.size.coerceAtLeast(1))
@@ -331,6 +384,7 @@ fun TimeBombGame(
                 }
                 BombPhase.GAME_OVER -> Button(
                     onClick = {
+                        onClearSession()
                         players.forEach { lives[it.id] = 3 }
                         currentCategory = drawCategory()
                         holderIdx = 0

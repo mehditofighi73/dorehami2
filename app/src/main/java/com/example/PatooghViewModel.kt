@@ -24,6 +24,8 @@ import com.example.data.NaqqaliBank
 import com.example.data.PenaltiesBank
 import com.example.data.PenaltyItem
 import com.example.data.Player
+import com.example.data.ResumableSession
+import com.example.data.ResumableSessionStore
 import com.example.data.SavedGroup
 import com.example.data.TaarofScenario
 import com.example.data.TraditionalGamesBank
@@ -81,6 +83,7 @@ data class PatooghUiState(
     val partyStageIndex: Int = 0,
     val forbiddenWords: List<String> = NewGamesBank.forbiddenWordSets.first(),
     val activeMissionSession: com.example.data.ActiveMissionSession? = null,
+    val resumableSession: ResumableSession? = null,
 )
 
 private const val MAX_SAVED_GROUPS = 20
@@ -130,6 +133,7 @@ class PatooghViewModel(application: Application) : AndroidViewModel(application)
             showOnboarding = !storage.hasSeenOnboarding(),
             hostIndex = storage.loadHostIndex(),
             activeMissionSession = storage.loadActiveMissionSession(),
+            resumableSession = storage.loadResumableSession(),
         )
     )
     val uiState: StateFlow<PatooghUiState> = _uiState.asStateFlow()
@@ -213,6 +217,40 @@ class PatooghViewModel(application: Application) : AndroidViewModel(application)
     fun clearMissionSession() {
         storage.clearActiveMissionSession()
         _uiState.update { it.copy(activeMissionSession = null) }
+    }
+
+    /**
+     * Persist the single resumable-round slot. Called by a resumable game on
+     * meaningful state transitions so the round survives process death.
+     * Starting another resumable round replaces the previous slot.
+     */
+    fun saveResumableSession(gameId: GameId, payload: String) {
+        if (!ResumableSessionStore.isResumable(gameId)) return
+        val session = ResumableSession(gameId, payload, System.currentTimeMillis())
+        if (ResumableSessionStore.encode(session) == null) return
+        storage.saveResumableSession(session)
+        _uiState.update { it.copy(resumableSession = session) }
+    }
+
+    /** Clear the slot; when [gameId] is given, only if the slot is that game's. */
+    fun clearResumableSession(gameId: GameId? = null) {
+        val current = _uiState.value.resumableSession ?: return
+        if (gameId != null && current.gameId != gameId) return
+        storage.clearResumableSession()
+        _uiState.update { it.copy(resumableSession = null) }
+    }
+
+    /** Home banner tap: jump straight back into the saved round. */
+    fun resumeResumableSession() {
+        val session = _uiState.value.resumableSession ?: return
+        navigateTo(AppScreen.Playing(session.gameId))
+    }
+
+    /** Confirmed exit from a game clears its own saved round, nothing else. */
+    fun clearResumableSessionOnExit(exitingGameId: GameId) {
+        if (ResumableSessionStore.shouldClearOnExit(_uiState.value.resumableSession?.gameId, exitingGameId)) {
+            clearResumableSession(exitingGameId)
+        }
     }
 
     fun navigateBack() {
