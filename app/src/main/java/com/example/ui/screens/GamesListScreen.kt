@@ -158,7 +158,7 @@ fun GamesListScreen(
 
     Column(modifier = modifier.fillMaxSize()) {
         PatooghTopBar(
-            title = "لیست بازی‌ها (${orderedGames.size.toFa()})",
+            title = "همهٔ بازی‌های پاتوق (${orderedGames.size.toFa()})",
             themeMode = themeMode,
             soundEnabled = soundEnabled,
             onBack = onBack,
@@ -184,7 +184,7 @@ fun GamesListScreen(
                     OutlinedTextField(
                         value = query,
                         onValueChange = { query = it },
-                        placeholder = { Text("جست‌وجوی بازی...") },
+                        placeholder = { Text("اسم بازی رو بنویس...") },
                         singleLine = true,
                         leadingIcon = {
                             Icon(
@@ -237,7 +237,7 @@ fun GamesListScreen(
                                 modifier = Modifier.size(20.dp),
                             )
                             Text(
-                                text = "تصادفی",
+                                text = "قرعهٔ شانسی",
                                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                                 color = palette.backgroundDeep,
                             )
@@ -287,7 +287,7 @@ fun GamesListScreen(
             // Subtle helper caption
             item {
                 Text(
-                    text = "مناسب‌ترین بازی‌ها برای ${playerCount.toFa()} نفر با برچسب تعداد بازیکن نمایش داده می‌شوند.",
+                    text = "بازی‌های مناسب ${playerCount.toFa()} نفر رو با برچسب تعداد بازیکن نشون می‌دیم؛ دل رو بزنین به دریا و یکی رو انتخاب کنین!",
                     style = MaterialTheme.typography.labelMedium,
                     color = palette.textSecondary,
                 )
@@ -360,12 +360,12 @@ fun GamesListScreen(
                                 modifier = Modifier.size(40.dp),
                             )
                             Text(
-                                text = "بازی‌ای با این فیلتر پیدا نشد",
+                                text = "با این جست‌وجو بازی‌ای پیدا نشد",
                                 style = MaterialTheme.typography.titleMedium,
                                 color = palette.textPrimary,
                             )
                             Text(
-                                text = "عبارت جست‌وجو را پاک کنید یا دسته‌ی «همه» را بزنید.",
+                                text = "جست‌وجو رو پاک کنین یا دسته‌ی «همه» رو بزنین تا همهٔ بازی‌ها برگردن.",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = palette.textSecondary,
                                 textAlign = TextAlign.Center,
@@ -383,7 +383,7 @@ fun GamesListScreen(
                         game = appendix,
                         badgeText = "ضمیمه",
                         badgeColor = palette.primary,
-                        description = "۳۶ بیت اصیل حافظ با تعبیر خنده‌دار جمع و هوش مصنوعی اختیاری",
+                        description = "۳۶ بیت اصیل حافظ با تعبیر خنده‌دار جمع و دستیار هوشمند اختیاری",
                         onClick = { onSelectGame(appendix) },
                         testTag = "game_tile_hafez",
                     )
