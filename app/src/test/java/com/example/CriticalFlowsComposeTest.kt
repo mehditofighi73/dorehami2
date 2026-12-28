@@ -165,6 +165,8 @@ class CriticalFlowsComposeTest {
                     onAdjustScore = { _, _ -> },
                     onAddScores = {},
                     onResetScores = {},
+                    onExportBackup = { "" },
+                    onImportBackup = { false },
                 )
             }
         }
