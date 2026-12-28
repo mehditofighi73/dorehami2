@@ -126,9 +126,22 @@ fun ShahnamehPoemQuizContent(
     var selectedBook by remember {
         mutableStateOf(runCatching { GanjoorBook.valueOf(restored?.first?.optString("selectedBook") ?: "") }.getOrDefault(GanjoorBook.SHAHNAMEH))
     }
-    val shahnamehDeck = remember { DeckManager(ShahnamehPoemBank.cards) }
-    val golestanDeck = remember { DeckManager(GolestanBank.cards) }
-    val mixedDeck = remember { DeckManager(ShahnamehPoemBank.cards + GolestanBank.cards) }
+    // Persisted seen state per deck, so poem cards do not repeat across
+    // nights until the bank is exhausted. Cards are keyed by source + id,
+    // which stays stable when card text is edited in a later release.
+    val deckStore = remember { com.example.data.LocalStorage(context) }
+    val shahnamehDeck = remember {
+        DeckManager(ShahnamehPoemBank.cards, deckId = "shahnameh_poem", store = deckStore,
+            keyOf = { "${it.source}:${it.id}" })
+    }
+    val golestanDeck = remember {
+        DeckManager(GolestanBank.cards, deckId = "golestan", store = deckStore,
+            keyOf = { "${it.source}:${it.id}" })
+    }
+    val mixedDeck = remember {
+        DeckManager(ShahnamehPoemBank.cards + GolestanBank.cards, deckId = "ganjoor_mixed", store = deckStore,
+            keyOf = { "${it.source}:${it.id}" })
+    }
     val activeCards = remember(selectedBook) {
         when (selectedBook) {
             GanjoorBook.SHAHNAMEH -> ShahnamehPoemBank.cards
@@ -136,30 +149,11 @@ fun ShahnamehPoemQuizContent(
             GanjoorBook.MIXED -> ShahnamehPoemBank.cards + GolestanBank.cards
         }
     }
-    // Persisted seen state per deck, so poem cards do not repeat across
-    // nights until the bank is exhausted. Cards are keyed by source + id,
-    // which stays stable when card text is edited in a later release.
-    // (Deck persistence package; the session-only decks above are superseded
-    // by these persisted ones, and the resumable-session restore above is
-    // kept intact.)
-    val deckStore = remember { com.example.data.LocalStorage(context) }
-    val persistedShahnamehDeck = remember {
-        DeckManager(ShahnamehPoemBank.cards, deckId = "shahnameh_poem", store = deckStore,
-            keyOf = { "${it.source}:${it.id}" })
-    }
-    val persistedGolestanDeck = remember {
-        DeckManager(GolestanBank.cards, deckId = "golestan", store = deckStore,
-            keyOf = { "${it.source}:${it.id}" })
-    }
-    val persistedMixedDeck = remember {
-        DeckManager(ShahnamehPoemBank.cards + GolestanBank.cards, deckId = "ganjoor_mixed", store = deckStore,
-            keyOf = { "${it.source}:${it.id}" })
-    }
     val activeDeck = remember(selectedBook) {
         when (selectedBook) {
-            GanjoorBook.SHAHNAMEH -> persistedShahnamehDeck
-            GanjoorBook.GOLESTAN -> persistedGolestanDeck
-            GanjoorBook.MIXED -> persistedMixedDeck
+            GanjoorBook.SHAHNAMEH -> shahnamehDeck
+            GanjoorBook.GOLESTAN -> golestanDeck
+            GanjoorBook.MIXED -> mixedDeck
         }
     }
     val activeAttribution = remember(selectedBook) {
