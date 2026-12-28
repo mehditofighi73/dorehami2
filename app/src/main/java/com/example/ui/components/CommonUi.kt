@@ -57,6 +57,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -114,7 +116,9 @@ fun PatooghTopBar(
         if (onAbout != null) {
             IconButton(
                 onClick = onAbout,
-                modifier = Modifier.testTag("about_button"),
+                modifier = Modifier
+                    .semantics { contentDescription = "درباره‌ی پاتوق ۲" }
+                    .testTag("about_button"),
             ) {
                 Text("ⓘ", fontSize = 21.sp, color = palette.primary)
             }
@@ -133,7 +137,11 @@ fun PatooghTopBar(
 
         IconButton(
             onClick = onToggleTheme,
-            modifier = Modifier.testTag("theme_toggle_button"),
+            modifier = Modifier
+                .semantics {
+                    contentDescription = "تغییر تم (تم فعلی: ${themeMode.persianTitle})"
+                }
+                .testTag("theme_toggle_button"),
         ) {
             Text(
                 text = themeMode.emoji,
@@ -447,7 +455,9 @@ fun RulesGateScreen(
                     )
                     OutlinedButton(
                         onClick = onOpenPlayers,
-                        modifier = Modifier.testTag("rules_add_players_button"),
+                        modifier = Modifier
+                            .height(48.dp)
+                            .testTag("rules_add_players_button"),
                     ) {
                         Text("رفتن به لیست بازیکن‌ها")
                     }
@@ -552,7 +562,9 @@ fun GeminiFreshCardButton(
                     onClick = onClick,
                     shape = RoundedCornerShape(50.dp),
                     border = BorderStroke(1.dp, palette.primaryLight.copy(alpha = 0.5f)),
-                    modifier = Modifier.testTag("gemini_regenerate_card_button"),
+                    modifier = Modifier
+                        .height(48.dp)
+                        .testTag("gemini_regenerate_card_button"),
                 ) {
                     Text(
                         text = "این کارت خوب نبود؟ دوباره بساز ↻",

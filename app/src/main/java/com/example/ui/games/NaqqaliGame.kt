@@ -312,7 +312,7 @@ fun NaqqaliGame(
                                     .height(64.dp),
                             ) {
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Icon(Icons.Rounded.Star, contentDescription = null, tint = palette.primary)
+                                    Icon(Icons.Rounded.Star, contentDescription = "امتیاز ${stars.toFa()} ستاره", tint = palette.primary)
                                     Text(stars.toFa(), fontWeight = FontWeight.Bold)
                                 }
                             }

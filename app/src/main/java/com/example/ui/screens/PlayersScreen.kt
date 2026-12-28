@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -56,6 +57,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -216,7 +221,10 @@ fun PlayersScreen(
                                         width = if (isActive) 2.dp else 1.dp,
                                         color = if (isActive) palette.primaryLight else palette.borderAccent.copy(alpha = 0.45f),
                                     ),
-                                    modifier = Modifier.testTag("group_chip_${g.name}"),
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .semantics { selected = isActive }
+                                        .testTag("group_chip_${g.name}"),
                                 ) {
                                     Text(
                                         text = "${g.name} (${g.players.size.toFa()})",
@@ -238,7 +246,9 @@ fun PlayersScreen(
                                     shape = RoundedCornerShape(50.dp),
                                     color = palette.secondary.copy(alpha = 0.18f),
                                     border = BorderStroke(1.dp, palette.secondaryLight),
-                                    modifier = Modifier.testTag("create_group_button"),
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("create_group_button"),
                                 ) {
                                     Row(
                                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
@@ -314,7 +324,11 @@ fun PlayersScreen(
                                             color = if (isSelected) palette.primary else palette.textSecondary.copy(alpha = 0.3f),
                                             shape = CircleShape,
                                         )
-                                        .clickable { selectedAvatar = emoji },
+                                        .semantics {
+                                            contentDescription = "انتخاب آواتار $emoji"
+                                            selected = isSelected
+                                        }
+                                        .clickable(role = Role.RadioButton) { selectedAvatar = emoji },
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Text(emoji, fontSize = 24.sp)
@@ -421,7 +435,10 @@ fun PlayersScreen(
                                 .size(50.dp)
                                 .clip(CircleShape)
                                 .background(palette.primary.copy(alpha = 0.14f))
-                                .clickable {
+                                .semantics {
+                                    contentDescription = "تغییر آواتار ${player.name}"
+                                }
+                                .clickable(role = Role.Button) {
                                     val nextIdx = (AVAILABLE_AVATARS.indexOf(player.avatar) + 1) % AVAILABLE_AVATARS.size
                                     onChangeAvatar(player.id, AVAILABLE_AVATARS[nextIdx])
                                 },
@@ -447,7 +464,7 @@ fun PlayersScreen(
                         IconButton(onClick = { onAdjustScore(player.id, -1) }) {
                             Icon(
                                 Icons.Rounded.Remove,
-                                contentDescription = "کاهش امتیاز",
+                                contentDescription = "کاهش امتیاز ${player.name}",
                                 tint = palette.textSecondary,
                             )
                         }
@@ -459,7 +476,7 @@ fun PlayersScreen(
                         IconButton(onClick = { onAdjustScore(player.id, 1) }) {
                             Icon(
                                 Icons.Rounded.Add,
-                                contentDescription = "افزایش امتیاز",
+                                contentDescription = "افزایش امتیاز ${player.name}",
                                 tint = palette.success,
                             )
                         }
@@ -467,7 +484,7 @@ fun PlayersScreen(
                             IconButton(onClick = { onRemovePlayer(player.id) }) {
                                 Icon(
                                     Icons.Rounded.DeleteOutline,
-                                    contentDescription = "حذف بازیکن",
+                                    contentDescription = "حذف بازیکن ${player.name}",
                                     tint = palette.dangerLight,
                                 )
                             }

@@ -59,6 +59,7 @@ import com.example.ui.games.UninvitedGuestGame
 import com.example.ui.screens.CustomCardsScreen
 import com.example.ui.screens.AboutGameDialog
 import com.example.ui.screens.GamesListScreen
+import com.example.ui.screens.HallOfFameScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.NightReportScreen
 import com.example.ui.screens.PartyPlannerScreen
@@ -149,6 +150,7 @@ private fun PatooghApp(vm: PatooghViewModel) {
                                 onOpenCustomCards = { vm.navigateTo(AppScreen.CustomCards) },
                                 onOpenPenaltyWheel = { vm.navigateTo(AppScreen.PenaltyWheel()) },
                                 onOpenNightReport = { vm.navigateTo(AppScreen.NightReport) },
+                                onOpenHallOfFame = { vm.navigateTo(AppScreen.HallOfFame) },
                                 onSelectGame = { game -> vm.navigateTo(AppScreen.Rules(game)) },
                             )
                         }
@@ -243,6 +245,24 @@ private fun PatooghApp(vm: PatooghViewModel) {
                                 onToggleSound = vm::toggleSound,
                                 onClearHistory = vm::clearMatchHistory,
                                 onOpenPenaltyWheel = { loserId -> vm.navigateTo(AppScreen.PenaltyWheel(loserId)) },
+                                onOpenHallOfFame = { vm.navigateTo(AppScreen.HallOfFame) },
+                            )
+                        }
+
+                        is AppScreen.HallOfFame -> {
+                            val activeGroupName = state.groups.firstOrNull { it.id == state.activeGroupId }?.name ?: "جمع امشب"
+                            HallOfFameScreen(
+                                players = state.players,
+                                groupName = activeGroupName,
+                                matchHistory = state.matchHistory,
+                                starScoringEnabled = state.settings.starScoringEnabled,
+                                sound = vm.sound,
+                                themeMode = state.settings.themeMode,
+                                soundEnabled = state.settings.soundEnabled,
+                                onBack = vm::navigateBack,
+                                onToggleTheme = vm::toggleTheme,
+                                onToggleSound = vm::toggleSound,
+                                onOpenGamesList = { vm.navigateTo(AppScreen.GamesList) },
                             )
                         }
 
